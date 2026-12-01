@@ -76,10 +76,15 @@ def main():
         f = d.get("fields")
         n = num(f, "n")
         overall = num(f, "overall")
+        idea = num(f, "idea")
+        comp = num(f, "comp")
+        perf = num(f, "perf")
+        stage = num(f, "stage")
         if n <= 0:
             continue
-        # average of the «overall impression» criterion, 1..5
-        avg = round(overall / n, 1)
+        # средняя сумма по 26-балльной шкале сайта:
+        # 4 критерия по 5 + «общее впечатление» x1.2 (OVERALL_W в social.js), максимум 26
+        avg = round((idea + comp + perf + stage + overall * 1.2) / n, 1)
         if avg <= 0:
             continue
         item = stats.setdefault(nid, {})

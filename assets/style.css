@@ -1465,3 +1465,5 @@ body.lb-on{overflow:hidden}
   .pn-desktop{display:none}
   .pn-mobile{display:flex;margin-top:10px}
 }
+
+.card-of{color:var(--ash-dim);font-size:.86em;margin-left:1px}
