@@ -1297,10 +1297,14 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
                       "w": x["why"]} for x in n.get("similar", [])], **ctx_common))
 
     for p in people.values():
+        _cover_num = next((x["number"] for x in p.get("numbers", []) if x["number"].get("has_cover")), None)
+        _bio = (p.get("bio") or "").strip()
+        _desc = _bio if _bio else f"Номера и концерты с участием: {p['name']}"
         write(TMP / "p" / p["slug"] / "index.html", env.get_template("person.html").render(
             root="../../", p=p, page_title=f"{p['name']}: {cfg['site_title']}",
-            canonical=f"{site_url}/p/{p['slug']}/" if site_url else "", og_image="",
-            description=f"Номера с участием: {p['name']}", **ctx_common))
+            canonical=f"{site_url}/p/{p['slug']}/" if site_url else "",
+            og_image=f"{site_url}/img/{_cover_num['id']}/og.jpg" if (site_url and _cover_num) else "",
+            description=_desc, **ctx_common))
 
     if firebase:
         write(TMP / "account" / "index.html", env.get_template("account.html").render(

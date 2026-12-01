@@ -15,7 +15,6 @@
     <div class="number-main">
       <h1{% if not n.collective %} class="h1-solo"{% endif %}>{{ n.title }}</h1>
       {% if n.collective %}<p class="collective">{{ n.collective }}</p>{% endif %}
-      {% if n.concert.season or n.directions or n.start or n.stat_rating_s %}<p class="num-meta">{% if n.concert.season %}<span>{{ n.concert.season }}</span>{% endif %}{% if n.directions %}<span>{{ n.directions[0].name }}</span>{% endif %}{% if n.start %}<span>запись с {{ n.start|hms }}</span>{% endif %}{% if n.stat_rating_s %}<span>★ {{ n.stat_rating_s }}</span>{% endif %}</p>{% endif %}
 
       <div class="stage" id="stage"
         {% if can_play %}data-oid="{{ pv.oid }}" data-vid="{{ pv.id }}" data-hash="{{ pv.hash }}" data-host="{{ pv.host }}"

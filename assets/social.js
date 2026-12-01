@@ -633,11 +633,11 @@
     inp.focus();
   }
   function pageUrl(pid) { return new URL(ROOT + "p/" + pid + "/", location.href).href; }
-  function shareButton(pid, title, urlOverride) {
-    var url = urlOverride || pageUrl(pid), b = el("button", { type: "button", class: "btn btn-s", text: "Поделиться страницей", onclick: function () {
+  function shareButton(pid, title, urlOverride, label) {
+    var url = urlOverride || pageUrl(pid), b = el("button", { type: "button", class: "btn btn-s", text: label || "Поделиться страницей", onclick: function () {
       if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () { }); return; }
       var copy = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject();
-      copy.then(function () { b.textContent = "Ссылка скопирована"; setTimeout(function () { b.textContent = "Поделиться страницей"; }, 2500); },
+      copy.then(function () { b.textContent = "Ссылка скопирована"; setTimeout(function () { b.textContent = label || "Поделиться страницей"; }, 2500); },
         function () { window.prompt("Скопируйте ссылку", url); });
     } });
     return b;
@@ -2262,7 +2262,7 @@
     });
   }
   function panelPlaylists(panel, uid, self, info) {
-    var menuOpen = {}, editMode = {}, openState = {}, curList = [], loadErr = "";   // состояния по id переживают перерисовку
+    var menuOpen = {}, editMode = {}, orderMode = {}, openState = {}, curList = [], loadErr = "";   // состояния по id переживают перерисовку   // состояния по id переживают перерисовку
     function closeMenus() {
       if (!Object.keys(menuOpen).some(function (id) { return menuOpen[id]; })) return;
       menuOpen = {}; draw(curList);
@@ -2273,6 +2273,13 @@
         if (!e.target.closest || !e.target.closest(".pl-wrap")) closeMenus();
       });
       document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenus(); });
+    }
+    function moveItem(p, idx, dir, list) {
+      var ids = (p.numberIds || []).slice();
+      var j = idx + dir;
+      if (idx < 0 || j < 0 || j >= ids.length) return;
+      var t = ids[idx]; ids[idx] = ids[j]; ids[j] = t;
+      plSetItems(p, ids).then(function () { draw(list); }, function (e) { toast(errText(e)); });
     }
     function reload() {
       loadErr = "";
@@ -2312,7 +2319,10 @@
           items.append(el("li", { class: "pl-item" }, numThumb(id), numLink(info, id, "pl-link"),
             self && editMode[p.id] ? el("button", { type: "button", class: "linkbtn", text: "убрать", "aria-label": "Убрать из плейлиста", onclick: function () {
               plSetItems(p, p.numberIds.filter(function (x) { return x !== id; })).then(function () { draw(list); }, function (e) { toast(errText(e)); });
-            } }) : null));
+            } }) : null,
+            self && orderMode[p.id] ? el("span", { class: "pl-move" },
+              el("button", { type: "button", class: "pl-move-btn", text: "↑", "aria-label": "Выше", onclick: function () { moveItem(p, ids.indexOf(id), -1, list); } }),
+              el("button", { type: "button", class: "pl-move-btn", text: "↓", "aria-label": "Ниже", onclick: function () { moveItem(p, ids.indexOf(id), 1, list); } })) : null));
         });
         var card = el("details", { class: "pl", open: openState[p.id] ? true : null },
           el("summary", { "aria-label": "Плейлист «" + p.name + "», " + (ids.length ? ids.length + " " + plural(ids.length, "номер", "номера", "номеров") : "пустой") }, plDeck(ids),
@@ -2334,6 +2344,14 @@
         var menu = menuOpen[p.id] ? el("div", { class: "pl-menu", id: menuId, role: "menu", "aria-label": "Действия с плейлистом" },
           el("button", { type: "button", class: "pl-menu-item", role: "menuitem", text: editMode[p.id] ? "Готово" : "Убрать номера", onclick: function () {
             editMode[p.id] = !editMode[p.id]; menuOpen[p.id] = false; draw(list);
+          } }),
+          el("button", { type: "button", class: "pl-menu-item", role: "menuitem", text: orderMode[p.id] ? "Готово с порядком" : "Порядок номеров", onclick: function () {
+            orderMode[p.id] = !orderMode[p.id]; menuOpen[p.id] = false; draw(list);
+          } }),
+          el("button", { type: "button", class: "pl-menu-item", role: "menuitem", text: "Скопировать ссылку", onclick: function () {
+            menuOpen[p.id] = false;
+            shareButton(null, p.name || "Плейлист", location.origin + ROOT + "list/?id=" + encodeURIComponent(p.id), "Скопировать ссылку");
+            draw(list);
           } }),
           el("button", { type: "button", class: "pl-menu-item danger", role: "menuitem", text: "Удалить плейлист", onclick: function () {
             menuOpen[p.id] = false;
@@ -2492,6 +2510,37 @@
             el("a", { href: ROOT + "u/?id=" + encodeURIComponent(p.uid), text: p.ownerName || "Без имени" }),
             " · " + ids.length + " " + plural(ids.length, "номер", "номера", "номеров")));
         if (!ids.length) { box.append(emptyState("В плейлисте пока нет номеров", "Номера добавляются кнопкой «В плейлист» на странице номера.", el("a", { class: "btn btn-s", href: ROOT || "./", text: "Выбрать номер" }), "≡")); return; }
+        var owner = !!(state.user && state.user.uid === p.uid);
+        var tools = el("div", { class: "pl-page-tools" });
+        tools.append(shareButton(null, p.name || "Плейлист", location.href, "Поделиться плейлистом"));
+        var orderBox = null;
+        if (owner && ids.length > 1) {
+          var ordered = ids.slice();
+          var orderOn = false;
+          orderBox = el("div", { class: "pl-order", hidden: true });
+          var tog = el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Изменить порядок", onclick: function () {
+            orderOn = !orderOn; tog.textContent = orderOn ? "Готово" : "Изменить порядок"; orderBox.hidden = !orderOn;
+          } });
+          tools.append(tog);
+          function swapOrder(i, d) {
+            var j = i + d; if (j < 0 || j >= ordered.length) return;
+            var t = ordered[i]; ordered[i] = ordered[j]; ordered[j] = t;
+            plSetItems({ id: p.id, numberIds: ordered }, ordered.slice()).then(function () { paintOrder(); }, function (e) { toast(errText(e)); });
+          }
+          function paintOrder() {
+            clear(orderBox);
+            ordered.forEach(function (id, i) {
+              orderBox.append(el("div", { class: "pl-order-row" },
+                el("span", { class: "pl-order-t", text: (byId[id] && byId[id].title) || info.titles[id] || id }),
+                el("span", { class: "pl-order-b" },
+                  el("button", { type: "button", class: "pl-move-btn", text: "↑", "aria-label": "Выше", disabled: i === 0, onclick: function () { swapOrder(i, -1); } }),
+                  el("button", { type: "button", class: "pl-move-btn", text: "↓", "aria-label": "Ниже", disabled: i === ordered.length - 1, onclick: function () { swapOrder(i, 1); } }))));
+            });
+          }
+          paintOrder();
+        }
+        box.append(tools);
+        if (orderBox) box.append(orderBox);
         var grid = el("div", { class: "grid pl-page-grid" });
         ids.forEach(function (id) {
           var img = el("img", { src: ROOT + "img/" + encodeURIComponent(id) + "/card.webp", alt: "", width: "640", height: "480", loading: "lazy", decoding: "async" });
@@ -4746,12 +4795,30 @@
     }
 
     function statusChip(st) {
-      var map = { new: "в очереди", applied: "применено", error: "ошибка", approved: "принята", rejected: "отклонена" };
+      var map = { new: "в очереди", applied: "применено", error: "ошибка", approved: "принята", rejected: "отклонена", cancelled: "отменена" };
       return el("span", { class: "adm-chip adm-chip-" + (st || "new"), text: map[st] || st || "—" });
     }
     function fmtStamp(ts) {
       try { if (ts && ts.toDate) { var d = ts.toDate(); return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } } catch (e) { }
       return "";
+    }
+
+    function renderOverview() {
+      var subsNew = (A.subs || []).filter(function (s) { return s.status === "new"; }).length;
+      var qNew = (A.queue || []).filter(function (q) { return q.status === "new"; }).length;
+      var repNew = (A.reports || []).filter(function (r) { return r.status === "new"; }).length;
+      var ph = (A.userPhotos || []).length;
+      function cell(n, t, note) {
+        return el("div", { class: "adm-ov-box" }, el("b", { class: "adm-ov-n", text: String(n) }), el("span", { class: "adm-ov-t", text: t }), el("span", { class: "c-hint", text: note || "" }));
+      }
+      return el("section", { class: "adm-card" },
+        el("h2", { class: "adm-h2", text: "Сводка" }),
+        el("div", { class: "adm-ov" },
+          cell(subsNew, "новые заявки", "ждут проверки"),
+          cell(qNew, "правки в очереди", "уйдут при сборке"),
+          cell(repNew, "жалобы", "на разбор"),
+          cell(ph, "фото пользователей", "можно убрать")),
+        el("p", { class: "c-hint", text: "Правки и заявки применяются кнопкой «Собрать сайт сейчас»." }));
     }
 
     function renderQueue() {
@@ -4766,10 +4833,18 @@
         A.queue.forEach(function (q) {
           var what = kindLabel(q.kind) + ": " + (q.targetId || "");
           var nf = q.fields ? Object.keys(q.fields).length : 0;
+          var queueRight = el("span", { class: "adm-queue-r" }, statusChip(q.status), el("span", { class: "c-hint", text: fmtStamp(q.createdAt) }));
+          if (q.status === "new") {
+            queueRight.append(el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Отменить", onclick: function () {
+              if (!confirm("Отменить эту правку? В таблицу она не попадёт.")) return;
+              fb.f.updateDoc(fdoc("edits/" + q.id), { status: "cancelled", cancelledAt: fb.f.serverTimestamp(), cancelledBy: state.user.uid })
+                .then(function () { toast("Правка отменена."); return reload(); }, function (e) { toast(errText(e)); });
+            } }));
+          }
           ul.append(el("li", { class: "adm-queue-item" },
             el("span", { class: "adm-queue-t", text: what }),
             el("span", { class: "c-hint", text: nf + " пол." + (q.email ? " · " + q.email : "") + (q.error ? " · " + q.error : "") }),
-            el("span", { class: "adm-queue-r" }, statusChip(q.status), el("span", { class: "c-hint", text: fmtStamp(q.createdAt) }))));
+            queueRight));
         });
         wrap.append(ul);
       }
@@ -4788,6 +4863,13 @@
         return wrap;
       }
       var ul = el("ul", { class: "adm-queue-list" });
+      var search = el("input", { class: "c-input adm-subs-search", type: "search", placeholder: "Поиск: номер, концерт, автор, почта", "aria-label": "Поиск по заявкам" });
+      search.addEventListener("input", function () {
+        var q = norm(search.value);
+        Array.prototype.forEach.call(ul.children, function (li) {
+          li.hidden = !!q && norm(li.getAttribute("data-s") || "").indexOf(q) < 0;
+        });
+      });
       A.subs.forEach(function (s) {
         var flds = s.fields || {}, keys = Object.keys(flds);
         var det = keys.map(function (k) { return k + ": " + String(flds[k]).slice(0, 60); }).join("; ");
@@ -4805,12 +4887,13 @@
           var fl = s.fields || {};
           title = fl.title || fl.name || fl.direction || "заявка";
         }
-        ul.append(el("li", { class: "adm-queue-item" },
+        ul.append(el("li", { class: "adm-queue-item", "data-s": norm([kindLabel(s.kind), title, s.concert, s.authorName, s.authorEmail, det].filter(Boolean).join(" ")) },
           el("span", { class: "adm-queue-t", text: kindLabel(s.kind) + ": " + title }),
           el("span", { class: "c-hint", text: [s.concert, s.authorName, s.authorEmail, keys.length + " пол."].filter(Boolean).join(" · ") }),
           det ? el("span", { class: "c-hint adm-sub-det", text: det }) : null,
           right));
       });
+      wrap.append(search);
       wrap.append(ul);
       return wrap;
     }
@@ -4906,7 +4989,7 @@
       head.append(tabs, search);
       box.append(head);
       if (A.cur) box.append(renderForm()); else box.append(renderList());
-      box.append(renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderSync());
+      box.append(renderOverview(), renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderSync());
     }
 
     views.push(draw);

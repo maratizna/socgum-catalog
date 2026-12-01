@@ -1367,8 +1367,6 @@ body.lb-on{overflow:hidden}
 .card-cover img{transition:transform .4s ease}
 .card:hover .card-cover img,.card-link:focus-visible .card-cover img{transform:scale(1.035)}
 .card-play{position:absolute;right:10px;bottom:10px;width:34px;height:34px;border-radius:var(--r-pill);background:rgba(9,5,0,.74);color:var(--ink);display:grid;place-items:center;font-size:var(--fs-12);pointer-events:none}
-.num-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
-.num-meta span{padding:4px 10px;border:1px solid var(--line);border-radius:var(--r-pill);color:var(--ash);font-size:var(--fs-13);line-height:1.4}
 @media (max-width:760px){
   .num-actions{position:sticky;bottom:8px;z-index:12;background:linear-gradient(180deg,rgba(9,5,0,0),var(--night) 42%);padding:10px 0 8px}
   body:has(.ed-bar.is-editing) .num-actions{position:static;background:none;padding:0}
@@ -1406,4 +1404,28 @@ body.lb-on{overflow:hidden}
   .num-prev-next a{width:100%;justify-content:center;text-align:center}
   .num-prev-next .pn-next{margin-left:0}
   .c-menu{right:auto;left:0}
+}
+
+/* Плейлисты: порядок номеров и поделиться */
+.pl-page-tools{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+.pl-page-tools .btn-s{min-height:40px}
+.pl-order{margin:0 0 18px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--coal)}
+.pl-order-row{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line)}
+.pl-order-row:first-child{border-top:0}
+.pl-order-t{flex:1 1 auto;color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+.pl-order-b{display:inline-flex;gap:6px}
+.pl-move{display:inline-flex;gap:4px;margin-left:6px}
+.pl-move-btn{min-width:34px;height:34px;padding:0 6px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--ash);font-size:15px;line-height:1;cursor:pointer}
+.pl-move-btn:hover:not(:disabled){border-color:var(--ember);color:var(--ember-hi)}
+.pl-move-btn:disabled{opacity:.4;cursor:default}
+
+/* Админка: сводка и поиск по заявкам */
+.adm-ov{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.adm-ov-box{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--coal-2)}
+.adm-ov-n{font-family:var(--font-display);font-size:28px;line-height:1;color:var(--ember)}
+.adm-ov-t{color:var(--ink);font-size:15px}
+.adm-subs-search{max-width:420px;margin:0 0 12px}
+@media (max-width:760px){
+  .adm-ov{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pl-page-tools{flex-wrap:wrap}
 }
