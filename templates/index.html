@@ -2,13 +2,21 @@
 {% from "_dicon.html" import dicon with context %}
 {% block body_class %}page-index{% endblock %}
 {% block main %}
-<section class="intro">
-  <p class="intro-kicker">Каталог СоцГума</p>
-  <h1 class="site-title">Каталог номеров СоцГума</h1>
-  <p class="lead">{{ lead }}</p>
-  <div class="intro-cta">
-    <a class="btn" href="#grid">Смотреть номера</a>
-    <a class="btn btn-ghost" href="{{ root or './' }}faq/">Как это работает</a>
+<section class="hero3">
+  {% if hero_cover %}<img class="hero3-bg" src="{{ root }}img/{{ hero_cover }}/cover.webp" alt="" fetchpriority="high" decoding="async">{% endif %}
+  <div class="hero3-shade" aria-hidden="true"></div>
+  <div class="hero3-in">
+    <p class="hero3-kick">Архив концертов · Самарский университет</p>
+    <h1 class="site-title">{{ site_title }}</h1>
+    <p class="lead">{{ lead }}</p>
+    <div class="intro-cta">
+      <a class="btn" href="#grid">Смотреть номера</a>
+      <a class="btn btn-ghost" href="{{ root or './' }}faq/">Как это работает</a>
+    </div>
+  </div>
+  <div class="hero3-meta">
+    <span><b>{{ stat_numbers_n }}</b><i>номеров</i></span>
+    <span><b>{{ stat_concerts_n }}</b><i>концертов</i></span>
   </div>
 </section>
 

@@ -1429,3 +1429,21 @@ body.lb-on{overflow:hidden}
   .adm-ov{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pl-page-tools{flex-wrap:wrap}
 }
+
+
+/* ---------- вариант 3 «Кинозал»: широкий кадр-герой, воздух, янтарный акцент ---------- */
+.hero3{position:relative;margin:20px 0 8px;border-radius:14px;overflow:hidden;min-height:clamp(300px,42vw,430px);display:flex;align-items:flex-end;background:var(--coal)}
+.hero3-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.52) saturate(.92)}
+.hero3-shade{position:absolute;inset:0;background:linear-gradient(100deg,rgba(9,5,0,.95) 32%,rgba(9,5,0,.3))}
+.hero3-in{position:relative;z-index:2;padding:clamp(24px,4vw,46px);max-width:min(680px,100%)}
+.hero3-kick{margin:0 0 14px;font-family:var(--font-text);font-size:var(--fs-13);letter-spacing:.2em;text-transform:uppercase;color:var(--ember-hi);font-weight:600}
+.hero3 .site-title{margin:0;font-size:clamp(30px,4.6vw,58px);line-height:1.02;letter-spacing:-.02em;color:var(--ink)}
+.hero3 .lead{margin:16px 0 0;max-width:52ch;color:#d8cdc0;font-size:var(--fs-17)}
+.hero3 .intro-cta{margin-top:26px}
+.hero3 .btn{min-height:46px;border-radius:8px}
+.hero3-meta{position:relative;z-index:2;margin:0 0 clamp(24px,4vw,46px) auto;padding-right:clamp(24px,4vw,46px);display:flex;flex-direction:column;gap:6px;align-items:flex-end;color:var(--ash);font-size:var(--fs-13);text-align:right}
+.hero3-meta span{display:flex;flex-direction:column;align-items:flex-end}
+.hero3-meta b{display:block;font-family:var(--font-display);font-size:22px;color:var(--ink);line-height:1.15}
+.hero3-meta i{font-style:normal;color:var(--ash);font-size:var(--fs-13)}
+@media (max-width:900px){.hero3{min-height:0}.hero3-meta{display:none}.hero3-in{padding:26px 22px}.hero3 .lead{font-size:var(--fs-15)}}
+.page-index .site-head{background:rgba(9,5,0,.86);backdrop-filter:blur(10px)}

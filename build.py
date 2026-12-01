@@ -1221,7 +1221,8 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
                       home_label=cfg.get("home_label", ""), demo=demo, brand_font=bool(brand_font),
                       lead=cfg.get("lead", ""), forms=list(FORMS),
                       build_date=dt.date.today().strftime("%d.%m.%Y"), build_year=dt.date.today().year,
-                      stat_numbers=stat["numbers"], stat_concerts=stat["concerts"], stat_people=stat["people"])
+                      stat_numbers=stat["numbers"], stat_concerts=stat["concerts"], stat_people=stat["people"],
+                      stat_numbers_n=len(numbers), stat_concerts_n=len(concerts))
 
     def concert_key(c):
         when = c["date"].toordinal() if c["date"] else (dt.date(c["year"], 1, 1).toordinal() if c["year"] else 0)
@@ -1264,10 +1265,11 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
         n["stat_rating"] = float(s.get("r") or 0)
         n["stat_rating_s"] = ("%.1f" % n["stat_rating"]).replace(".", ",") if n["stat_rating"] else ""
 
+    _hero = next((x for x in all_numbers if x.get("has_cover")), all_numbers[0] if all_numbers else None)
     write(TMP / "index.html", env.get_template("index.html").render(
         root="", page_title=cfg["site_title"], numbers=all_numbers, concerts=concert_list, ctypes=ctypes, seasons=list(seasons),
         dirs_on=dirs_on, dirs_off=dirs_off, people=all_people, canonical=site_url + "/" if site_url else "",
-        og_image="", description=cfg.get("lead", ""), **ctx_common))
+        og_image="", description=cfg.get("lead", ""), hero_cover=(_hero["id"] if _hero else ""), **ctx_common))
 
     for n in numbers.values():
         people_names = ", ".join(p["name"] for p in n["people"]["choreographers"] + n["people"]["performers"])
