@@ -67,6 +67,12 @@
         {% endif %}
         {% if firebase %}<div id="pl-add" class="pl-add" data-number="{{ n.id }}"></div>{% endif %}
       </div>
+      {% if n.prev_num or n.next_num %}
+      <nav class="num-prev-next" aria-label="Другие номера этого концерта">
+        {% if n.prev_num %}<a class="pn-prev" href="{{ root or './' }}n/{{ n.prev_num.id }}/"><span aria-hidden="true">←</span> {{ n.prev_num.title }}</a>{% endif %}
+        {% if n.next_num %}<a class="pn-next" href="{{ root or './' }}n/{{ n.next_num.id }}/">{{ n.next_num.title }} <span aria-hidden="true">→</span></a>{% endif %}
+      </nav>
+      {% endif %}
       {% set m = n.materials %}{% include "_materials.html" %}
       {% if firebase %}
       <div id="director-note" class="director-note" hidden></div>

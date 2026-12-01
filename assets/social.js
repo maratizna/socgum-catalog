@@ -891,6 +891,19 @@
     var root = document.getElementById("comments");
     if (!root) return;
     var nid = root.dataset.number;
+    var numNavOn = true;
+    try { numNavOn = localStorage.getItem("sg:numNav") !== "0"; } catch (e) { }
+    var pnNav = document.querySelector(".num-prev-next");
+    if (pnNav && !numNavOn) pnNav.hidden = true;
+    if (pnNav && numNavOn) {
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable)) return;
+        var link = pnNav.querySelector(e.key === "ArrowLeft" ? ".pn-prev" : ".pn-next");
+        if (link) { e.preventDefault(); location.href = link.href; }
+      });
+    }
     OFFSTAGE = !!root.dataset.offstage;
     RATE = RATE_DEFAULT;
     if (root.dataset.rate) {
@@ -1301,6 +1314,70 @@
       });
       return wrap;
     }
+    /* Пожаловаться на комментарий: кебаб -> причины -> reports/{autoId} */
+    function closeReportMenu() {
+      var ws = document.querySelectorAll(".c-kebab-wrap.is-open");
+      for (var i = 0; i < ws.length; i++) {
+        ws[i].classList.remove("is-open");
+        var mm = ws[i].querySelector(".c-menu");
+        if (mm) mm.hidden = true;
+      }
+    }
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest(".c-kebab-wrap")) closeReportMenu();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      closeReportMenu();
+      var d0 = document.getElementById("rep-dlg");
+      if (d0) d0.remove();
+    });
+    function openReportDialog(c) {
+      closeReportMenu();
+      var reasons = [["spam", "Спам или реклама"], ["abuse", "Оскорбления или травля"], ["ads", "Реклама и ссылки"], ["other", "Другое"]];
+      var cur = "spam";
+      var old = document.getElementById("rep-dlg");
+      if (old) old.remove();
+      var dlg = el("div", { class: "rep-dlg", id: "rep-dlg", role: "dialog", "aria-modal": "true", "aria-labelledby": "rep-t" });
+      var card = el("div", { class: "rep-card" },
+        el("p", { class: "rep-t", id: "rep-t", text: "Что не так с комментарием?" }),
+        el("p", { class: "rep-sub", text: "Жалоба уйдёт модератору. Автор не увидит, кто её отправил." }));
+      reasons.forEach(function (r) {
+        var inp = el("input", { type: "radio", name: "rep-reason", value: r[0], checked: r[0] === cur });
+        inp.addEventListener("change", function () { cur = r[0]; });
+        card.append(el("label", { class: "rep-reason" }, inp, el("span", { text: r[1] })));
+      });
+      var btn = el("button", { type: "button", class: "btn", text: "Отправить жалобу" });
+      var cancel = el("button", { type: "button", class: "btn btn-ghost", text: "Отмена" });
+      cancel.addEventListener("click", function () { dlg.remove(); });
+      dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.remove(); });
+      btn.addEventListener("click", function () {
+        if (!state.user) { dlg.remove(); signIn(); return; }
+        btn.disabled = true;
+        fb.f.addDoc(fcol("reports"), { commentId: c.id, numberId: nid, uid: state.user.uid, reason: cur, createdAt: fb.f.serverTimestamp(), status: "new" })
+          .then(function () { dlg.remove(); toast("Спасибо, жалоба отправлена модератору."); },
+            function (e) {
+              btn.disabled = false;
+              toast(isDenied(e) ? "Нет прав на жалобу: скорее всего, в базе ещё не опубликованы обновлённые правила." : errText(e));
+            });
+      });
+      card.append(el("div", { class: "rep-actions" }, btn, cancel));
+      dlg.append(card);
+      document.body.append(dlg);
+    }
+    function reportKebab(c) {
+      var menu = el("div", { class: "c-menu", hidden: true },
+        el("button", { type: "button", class: "c-menu-item", text: "Пожаловаться", onclick: function () { openReportDialog(c); } }));
+      var btn = el("button", { type: "button", class: "c-kebab", "aria-label": "Действия с комментарием", "aria-haspopup": "menu", text: "⋯" });
+      var wrap = el("span", { class: "c-kebab-wrap" }, btn, menu);
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var open = !menu.hidden;
+        closeReportMenu();
+        if (!open) { menu.hidden = false; wrap.classList.add("is-open"); }
+      });
+      return wrap;
+    }
     function commentNode(c, isReply) {
       var isDir = c.authorPersonId && directors.indexOf(c.authorPersonId) !== -1;
       var mine = state.user && c.uid === state.user.uid;
@@ -1322,6 +1399,7 @@
       if (state.admin) actions.append(el("button", { type: "button", class: "linkbtn", text: c.status === "hidden" ? "Показать" : "Скрыть", onclick: function () { act(toggleHidden(c)); } }));
       if (canEdit(c) && !editing[c.id]) actions.append(el("button", { type: "button", class: "linkbtn", text: "Править", onclick: function () { startEdit(c); } }));
       if (mine || state.admin) actions.append(el("button", { type: "button", class: "linkbtn", text: "Удалить", onclick: function () { if (confirm("Удалить комментарий насовсем?")) act(deleteComment(c)); } }));
+      if (state.user && c.uid !== state.user.uid && c.status !== "hidden") actions.append(reportKebab(c));
       var rt = !isReply && firstTop[c.uid] === c.id && ratingBy[c.uid], rline = rt ? ratingNode(rt) : null;
       return el("article", { class: "comment" + (isReply ? " reply" : "") + (c.status === "hidden" ? " is-hidden" : "") + (justDone && justDone.cid === c.id ? " is-new" : ""), id: "c-" + c.id, tabindex: justDone && justDone.cid === c.id ? "-1" : null },
         head, editing[c.id] ? editBox(c) : el("p", { class: "c-text" }, richText(c.text, canSeek)), imgsNode(c), rline, actions, n > 0 && openLikers[c.id] ? likersBox(c) : null);
@@ -3044,6 +3122,18 @@
     function card(title, hint) {
       return el("section", { class: "set-card" }, el("h2", { text: title }), hint ? el("p", { class: "c-hint", text: hint }) : null);
     }
+    function prefsCard() {
+      var on = true;
+      try { on = localStorage.getItem("sg:numNav") !== "0"; } catch (e) { }
+      var c = card("Просмотр номеров", "Когда включено, на странице номера есть стрелки «предыдущий / следующий» между номерами одного концерта и работают клавиши ← и →.");
+      var inp = el("input", { type: "checkbox", checked: on, id: "set-num-nav" });
+      inp.addEventListener("change", function () {
+        try { localStorage.setItem("sg:numNav", inp.checked ? "1" : "0"); } catch (e) { }
+        toast(inp.checked ? "Переключение между номерами включено." : "Переключение между номерами выключено.");
+      });
+      c.append(el("label", { class: "set-check", for: "set-num-nav" }, inp, el("span", { text: "Переключаться между номерами в концерте" })));
+      return c;
+    }
     function reloadAll() { usage = null; return Promise.all([loadUsage(), loadProf()]).then(draw); }
 
     function avatarCard() {
@@ -3182,7 +3272,7 @@
       box.append(el("nav", { class: "set-tabs", "aria-label": "Разделы настроек" }, tabBtn("main", "Основные"), tabBtn("limits", "Лимиты"),
         el("a", { class: "set-tab set-tab-link", href: ownPageUrl() }, "Моя страница", arrow)));
       if (tab === "limits") { box.append(limitsPanel()); return; }
-      var main = el("div", { class: "set-panel" }, avatarCard(), nameCard(), nickCard(), socialCard(), bioCard(), footer());
+      var main = el("div", { class: "set-panel" }, avatarCard(), nameCard(), nickCard(), socialCard(), bioCard(), prefsCard(), footer());
       box.append(main);
     }
     views.push(draw);
@@ -4337,7 +4427,7 @@
     var KIND = { numbers: "number", concerts: "concert", people: "person" };
     var A = { tab: "numbers", q: "", data: null, dataErr: false, cur: null, busy: false,
               meta: null, metaErr: false, queue: [], queueErr: false,
-              subs: [], subsErr: false, subsBusy: false, userPhotos: [], photosErr: false };
+              subs: [], subsErr: false, subsBusy: false, reports: [], reportsErr: false, userPhotos: [], photosErr: false };
 
     var NUM_FIELDS = [
       { k: "title", label: "Название", req: true },
@@ -4345,6 +4435,7 @@
       { k: "concert", label: "Концерт", type: "select", opts: "concerts" },
       { k: "direction", label: "Направление", type: "select", opts: "directions" },
       { k: "direction2", label: "Ещё направление", type: "select", opts: "directions" },
+      { k: "order", label: "№ в концерте", hint: "Порядок номера внутри концерта: 1, 2, 3… Если пусто — сайт поставит по времени начала." },
       { k: "performers", label: "Участники", type: "area", hint: "Имена через запятую — так же, как на странице человека: по ним строятся связи и похожие номера." },
       { k: "choreographers", label: "Постановщики", type: "area", hint: "Имена через запятую." },
       { k: "about", label: "Описание", type: "area" },
@@ -4422,7 +4513,51 @@
         });
       }, function (e) { A.subsErr = true; console.error(e); });
     }
-    function reload() { return Promise.all([loadMeta(), loadQueue(), loadSubs(), loadAvatarList()]).then(draw); }
+    function loadReports() {
+      A.reportsErr = false;
+      return getDocs(query(fcol("reports"), where("status", "==", "new"), limit(20))).then(function (snap) {
+        var list = [];
+        snap.forEach(function (d) { var o = d.data(); o.id = d.id; list.push(o); });
+        list.sort(function (a, b) { return tsMs(b.createdAt) - tsMs(a.createdAt); });
+        return Promise.all(list.map(function (r) {
+          return fb.f.getDoc(fdoc("comments/" + r.commentId)).then(function (cd) {
+            r.comment = cd.exists() ? cd.data() : null;
+            return r;
+          }, function () { r.comment = null; return r; });
+        }));
+      }).then(function (list) { A.reports = list; draw(); }, function () { A.reportsErr = true; draw(); });
+    }
+    function reasonLabel(k) { return k === "abuse" ? "оскорбления" : k === "ads" ? "реклама и ссылки" : k === "other" ? "другое" : "спам"; }
+    function resolveReport(r, status, commentStatus) {
+      var jobs = [];
+      if (commentStatus) jobs.push(fb.f.updateDoc(fdoc("comments/" + r.commentId), { status: commentStatus }));
+      jobs.push(fb.f.updateDoc(fdoc("reports/" + r.id), { status: status, resolvedBy: state.user.uid, resolvedAt: fb.f.serverTimestamp() }));
+      return Promise.all(jobs).then(function () {
+        toast(status === "resolved" ? "Комментарий скрыт." : "Жалоба отклонена.");
+      }).then(reload, function (e) { toast(errText(e)); });
+    }
+    function renderReports() {
+      var wrap = el("section", { class: "adm-card" });
+      wrap.append(el("h2", { class: "adm-h", text: "Жалобы" }),
+        el("p", { class: "c-hint", text: "Приходят с кнопки «⋯» под комментарием. «Скрыть» убирает комментарий с сайта." }));
+      if (A.reportsErr) { wrap.append(el("p", { class: "c-hint", text: "Не удалось прочитать жалобы. Проверьте правила базы." })); return wrap; }
+      var live = (A.reports || []).filter(function (r) { return r.status === "new"; });
+      if (!live.length) { wrap.append(el("p", { class: "c-hint", text: "Жалоб нет." })); return wrap; }
+      live.forEach(function (r) {
+        var c = r.comment;
+        var row = el("div", { class: "adm-report" });
+        row.append(el("p", { class: "adm-report-t", text: (c && c.authorName ? c.authorName + ": " : "") + (c ? c.text : "комментарий не найден") }));
+        row.append(el("p", { class: "c-hint", text: "Причина: " + reasonLabel(r.reason) + (r.numberId ? " · номер " + r.numberId : "") }));
+        var hide = el("button", { type: "button", class: "btn btn-s", text: "Скрыть комментарий" });
+        hide.addEventListener("click", function () { hide.disabled = true; resolveReport(r, "resolved", "hidden"); });
+        var skip = el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Отклонить" });
+        skip.addEventListener("click", function () { skip.disabled = true; resolveReport(r, "rejected", ""); });
+        row.append(el("div", { class: "adm-admin-actions" }, hide, skip));
+        wrap.append(row);
+      });
+      return wrap;
+    }
+    function reload() { return Promise.all([loadMeta(), loadQueue(), loadSubs(), loadReports(), loadAvatarList()]).then(draw); }
 
     /* Фото пользователей: администратор может убрать неуместное фото.
        У человека останется подпись с первой буквой имени — страницу это не ломает. */
@@ -4771,7 +4906,7 @@
       head.append(tabs, search);
       box.append(head);
       if (A.cur) box.append(renderForm()); else box.append(renderList());
-      box.append(renderSubs(), renderAvatars(), renderQueue(), renderSync());
+      box.append(renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderSync());
     }
 
     views.push(draw);

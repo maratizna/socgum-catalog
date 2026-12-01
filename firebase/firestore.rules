@@ -104,6 +104,24 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Жалобы на комментарии. Создаёт любой вошедший, читает и разбирает только админ.
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['commentId', 'numberId', 'uid', 'reason', 'createdAt', 'status'])
+        && request.resource.data.commentId is string
+        && request.resource.data.commentId.size() > 0 && request.resource.data.commentId.size() <= 120
+        && request.resource.data.numberId is string
+        && request.resource.data.numberId.size() > 0 && request.resource.data.numberId.size() <= 120
+        && request.resource.data.reason in ['spam', 'abuse', 'ads', 'other']
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'new';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedBy', 'resolvedAt']);
+      allow delete: if isAdmin();
+    }
+
     // Фото к отзывам. Документ на каждый снимок: id = {комментарий}_{номер фото}.
     // Читают все (видимые) и владелец/админ, удалить может автор или админ, скрыть — админ.
     // Хранится только ссылка на картинку: файлов проект не держит.

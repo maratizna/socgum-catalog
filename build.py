@@ -1230,6 +1230,16 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
     concert_list = sorted(concerts.values(), key=concert_key)
     rank = {id(c): i for i, c in enumerate(concert_list)}
     all_numbers = sorted(numbers.values(), key=lambda n: (rank[id(n["concert"])], n["position"]))
+
+    # соседи по концерту для стрелок «предыдущий/следующий»
+    _by_concert = {}
+    for _n in all_numbers:
+        _by_concert.setdefault(id(_n["concert"]), []).append(_n)
+    for _lst in _by_concert.values():
+        _lst.sort(key=lambda x: (x.get("position") or 0, x.get("row") or 0))
+        for _i, _x in enumerate(_lst):
+            _x["prev_num"] = ({"id": _lst[_i - 1]["id"], "title": _lst[_i - 1]["title"]} if _i > 0 else None)
+            _x["next_num"] = ({"id": _lst[_i + 1]["id"], "title": _lst[_i + 1]["title"]} if _i < len(_lst) - 1 else None)
     ctype_used = {c["ctype"] for c in concert_list if c.get("ctype")}
     ctypes = [{"key": k, "label": l} for k, l in CONCERT_TYPES if k in ctype_used]
     seasons = OrderedDict()
