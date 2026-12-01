@@ -43,7 +43,31 @@
   var fold = document.getElementById("performers");
   if (fold && window.matchMedia && window.matchMedia("(max-width:820px)").matches) fold.removeAttribute("open");
 
-  function initCatalog() {
+  function initHero() {
+  var img = document.getElementById("hero-bg"), data = document.getElementById("hero-json");
+  if (!img || !data) return;
+  var ids;
+  try { ids = JSON.parse(data.textContent || "[]"); } catch (e) { return; }
+  if (!ids || !ids.length) return;
+  var KEY = "sg:hero", TTL = 10 * 60 * 1000, root = document.documentElement.dataset.root || "";
+  var now = Date.now(), cur = null, pick = null;
+  try { cur = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { cur = null; }
+  if (cur && cur.id && ids.indexOf(cur.id) !== -1 && now - (cur.t || 0) < TTL) pick = cur.id;
+  if (!pick) {
+    var pool = ids.filter(function (x) { return x !== img.getAttribute("data-hero"); });
+    if (!pool.length) pool = ids;
+    pick = pool[Math.floor(Math.random() * pool.length)];
+    try { localStorage.setItem(KEY, JSON.stringify({ id: pick, t: now })); } catch (e) { }
+  }
+  if (pick && pick !== img.getAttribute("data-hero")) {
+    var pre = new Image();
+    pre.onload = function () { img.src = root + "img/" + pick + "/cover.webp"; };
+    pre.src = root + "img/" + pick + "/cover.webp";
+  }
+}
+
+function initCatalog() {
+  initHero();
     var PAGE = 16;   // сколько номеров показываем сразу и сколько добавляет «Показать ещё»
     var cards = Array.prototype.slice.call(grid.children);
     var qInput = document.getElementById("q");

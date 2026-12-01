@@ -1447,3 +1447,21 @@ body.lb-on{overflow:hidden}
 .hero3-meta i{font-style:normal;color:var(--ash);font-size:var(--fs-13)}
 @media (max-width:900px){.hero3{min-height:0}.hero3-meta{display:none}.hero3-in{padding:26px 22px}.hero3 .lead{font-size:var(--fs-15)}}
 .page-index .site-head{background:rgba(9,5,0,.86);backdrop-filter:blur(10px)}
+
+
+/* ---------- номер: сайдбар как панели (вариант 1) и стрелки у «Похожих» ---------- */
+.number-side{gap:16px}
+.number-side>.facts,.number-side>.people,.number-side>.related,.number-side>.similar,.number-side>.about{
+  background:var(--coal);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.number-side>.facts{padding-bottom:16px}
+.number-side>.similar{padding:12px 16px 14px}
+.number-side>.similar>summary{padding:0 0 8px}
+.number-side>.people h2,.number-side>.related h2{margin-top:0}
+.number-side .num-prev-next{flex-direction:column;align-items:stretch;gap:8px;margin:0}
+.number-side .num-prev-next a{width:100%;justify-content:space-between;border-radius:10px}
+.number-side .num-prev-next .pn-next{margin-left:0}
+.pn-mobile{display:none}
+@media (max-width:820px){
+  .pn-desktop{display:none}
+  .pn-mobile{display:flex;margin-top:10px}
+}

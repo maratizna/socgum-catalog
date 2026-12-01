@@ -3,10 +3,9 @@
 {% block body_class %}page-index{% endblock %}
 {% block main %}
 <section class="hero3">
-  {% if hero_cover %}<img class="hero3-bg" src="{{ root }}img/{{ hero_cover }}/cover.webp" alt="" fetchpriority="high" decoding="async">{% endif %}
+  {% if hero_cover %}<img class="hero3-bg" id="hero-bg" data-hero="{{ hero_cover }}" src="{{ root }}img/{{ hero_cover }}/cover.webp" alt="" fetchpriority="high" decoding="async">{% endif %}
   <div class="hero3-shade" aria-hidden="true"></div>
   <div class="hero3-in">
-    <p class="hero3-kick">Архив концертов · Самарский университет</p>
     <h1 class="site-title">{{ site_title }}</h1>
     <p class="lead">{{ lead }}</p>
     <div class="intro-cta">
@@ -14,6 +13,7 @@
       <a class="btn btn-ghost" href="{{ root or './' }}faq/">Как это работает</a>
     </div>
   </div>
+  <script type="application/json" id="hero-json">{{ hero_covers|tojson }}</script>
   <div class="hero3-meta">
     <span><b>{{ stat_numbers_n }}</b><i>номеров</i></span>
     <span><b>{{ stat_concerts_n }}</b><i>концертов</i></span>

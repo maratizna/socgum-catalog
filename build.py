@@ -1269,7 +1269,7 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
     write(TMP / "index.html", env.get_template("index.html").render(
         root="", page_title=cfg["site_title"], numbers=all_numbers, concerts=concert_list, ctypes=ctypes, seasons=list(seasons),
         dirs_on=dirs_on, dirs_off=dirs_off, people=all_people, canonical=site_url + "/" if site_url else "",
-        og_image="", description=cfg.get("lead", ""), hero_cover=(_hero["id"] if _hero else ""), **ctx_common))
+        og_image="", description=cfg.get("lead", ""), hero_cover=(_hero["id"] if _hero else ""), hero_covers=[x["id"] for x in all_numbers if x.get("has_cover")], **ctx_common))
 
     for n in numbers.values():
         people_names = ", ".join(p["name"] for p in n["people"]["choreographers"] + n["people"]["performers"])
