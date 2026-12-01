@@ -36,6 +36,13 @@ jobs:
         env:
           SHEET_ID: ${{ vars.SHEET_ID }}
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+      # Статистика номеров (комментарии и средняя оценка) — одна выборка до сборки,
+      # чтобы карточки не делали запросы к Firestore.
+      - name: Собрать статистику номеров
+        continue-on-error: true
+        run: python tools/export_stats.py
+        env:
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
       - name: Собрать сайт из таблицы
         run: python build.py
         env:

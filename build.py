@@ -1241,6 +1241,19 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
     dirs_off = [d for d in used_dirs if d["offstage"]]
     all_people = sorted(people.values(), key=lambda p: norm(p["name"]))
 
+    # статистика для карточек: число комментариев и средняя оценка (data/stats.json собирает tools/export_stats.py)
+    stats = {}
+    try:
+        stats = json.loads((ROOT / "data" / "stats.json").read_text(encoding="utf-8")).get("numbers", {}) or {}
+    except Exception:  # noqa: BLE001
+        stats = {}
+    for n in numbers.values():
+        s = stats.get(n["id"]) or {}
+        n["stat_comments"] = int(s.get("c") or 0)
+        n["stat_votes"] = int(s.get("n") or 0)
+        n["stat_rating"] = float(s.get("r") or 0)
+        n["stat_rating_s"] = ("%.1f" % n["stat_rating"]).replace(".", ",") if n["stat_rating"] else ""
+
     write(TMP / "index.html", env.get_template("index.html").render(
         root="", page_title=cfg["site_title"], numbers=all_numbers, concerts=concert_list, ctypes=ctypes, seasons=list(seasons),
         dirs_on=dirs_on, dirs_off=dirs_off, people=all_people, canonical=site_url + "/" if site_url else "",

@@ -59,7 +59,7 @@
     var total = cards.length;
     var params = new URLSearchParams(location.search);
     var state = { q: params.get("q") || "", t: params.get("t") || "", y: params.get("y") || "", c: params.get("c") || "", d: params.get("d") || "", s: params.get("s") || "new" };
-    if (!/^(new|concert|title|collective)$/.test(state.s)) state.s = "new";
+    if (!/^(new|concert|title|collective|comments|rating)$/.test(state.s)) state.s = "new";
     var shown = PAGE;
 
     cards.forEach(function (c) {
@@ -156,6 +156,8 @@
       syncDirList();
       var ordered = cards.slice().sort(function (a, b) {
         if (state.s === "new") return (+b.dataset.row) - (+a.dataset.row);   // чем ниже строка в таблице, тем новее номер
+        if (state.s === "comments") return (+b.dataset.comments || 0) - (+a.dataset.comments || 0) || (+b.dataset.row) - (+a.dataset.row);
+        if (state.s === "rating") return (+b.dataset.rating || 0) - (+a.dataset.rating || 0) || (+b.dataset.votes || 0) - (+a.dataset.votes || 0) || (+a.dataset.order) - (+b.dataset.order);
         var ka = sortKey(a), kb = sortKey(b);
         if (ka === null) return (+a.dataset.order) - (+b.dataset.order);
         return ka < kb ? -1 : ka > kb ? 1 : (+a.dataset.order) - (+b.dataset.order);

@@ -1311,3 +1311,38 @@ body.lb-on{overflow:hidden}
 .concert-panel .conc-link{color:inherit;text-decoration:none}
 .concert-panel .conc-link:hover,.concert-panel .conc-link:focus-visible{color:var(--ember-hi)}
 .concert-panel .conc-arrow{color:var(--ember);font-size:.7em;vertical-align:.15em;margin-left:6px}
+
+/* --- Шапка: разделы каталога и бургер на телефоне --- */
+.head-links{display:flex;align-items:center;gap:20px;margin-left:auto;margin-right:22px}
+.head-links a{color:var(--ash);text-decoration:none;font-size:14px;line-height:1;padding:8px 1px;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.head-links a:hover,.head-links a:focus-visible{color:var(--ink);border-bottom-color:var(--ember)}
+.head-burger{display:none;align-items:center;justify-content:center;flex-direction:column;gap:4px;width:44px;height:44px;margin-left:4px;padding:0;border:1px solid var(--line);border-radius:var(--r);background:transparent;color:var(--ink);cursor:pointer}
+.head-burger span{display:block;width:18px;height:2px;background:currentColor;transition:transform .15s,opacity .15s}
+.head-burger[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.head-burger[aria-expanded="true"] span:nth-child(2){opacity:0}
+.head-burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+.head-menu{position:fixed;left:0;right:0;top:var(--head-h,61px);z-index:25;background:var(--coal);border-bottom:1px solid var(--line);box-shadow:0 22px 48px rgba(0,0,0,.55);padding:6px var(--pad) 14px}
+.head-menu nav{display:grid;max-width:var(--wrap);margin:0 auto}
+.head-menu a{display:block;padding:13px 2px;font-size:17px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}
+.head-menu a:last-child{border-bottom:0;color:var(--ember-hi)}
+.head-menu a:hover,.head-menu a:focus-visible{color:var(--ember)}
+@media (max-width:860px){
+  .head-links{display:none}
+  .head-burger{display:inline-flex}
+}
+
+/* узкие телефоны: логотип в одну строку, кнопки компактнее */
+@media (max-width:520px){
+  .site-head{padding-left:14px;padding-right:14px;gap:8px}
+  .wordmark{font-size:14px;white-space:nowrap;letter-spacing:.02em;word-spacing:.04em}
+  .head-nav{gap:6px}
+  .head-search{width:38px;height:38px}
+  .head-burger{width:40px;height:40px;margin-left:0}
+  .auth-slot a{font-size:14px}
+}
+
+/* метаданные карточки: оценка и комментарии */
+.card-meta{display:flex;align-items:center;gap:12px;margin:2px 0 0;font-size:12.5px;color:var(--ash);letter-spacing:.01em}
+.card-rate{color:var(--ember-hi)}
+.card-com{color:var(--ash-dim)}
+@media (max-width:640px){.card-meta{font-size:12px;gap:10px}}

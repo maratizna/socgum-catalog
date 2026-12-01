@@ -31,11 +31,31 @@
 {% endif %}
 <header class="site-head">
   <a class="wordmark" href="{{ root or './' }}">{{ site_title }}</a>
+  {% if firebase %}
+  <nav class="head-links" aria-label="Разделы каталога">
+    <a href="{{ root or './' }}">Каталог</a>
+    <a href="{{ root or './' }}concerts/">Концерты</a>
+    <a href="{{ root or './' }}hot/">Обсуждаемое</a>
+    <a href="{{ root or './' }}faq/">Как это работает</a>
+  </nav>
+  {% endif %}
   <nav class="head-nav">
     <a class="head-search" href="{{ root or './' }}#search" aria-label="Поиск" title="Поиск"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
     {% if firebase %}<span id="auth-slot" class="auth-slot"><span class="head-ph" aria-hidden="true"></span></span>{% endif %}
+    {% if firebase %}<button type="button" class="head-burger" id="head-burger" aria-label="Меню" aria-expanded="false" aria-controls="head-menu"><span></span><span></span><span></span></button>{% endif %}
   </nav>
 </header>
+{% if firebase %}
+<div class="head-menu" id="head-menu" hidden>
+  <nav aria-label="Меню сайта">
+    <a href="{{ root or './' }}">Каталог номеров</a>
+    <a href="{{ root or './' }}concerts/">Концерты</a>
+    <a href="{{ root or './' }}hot/">Самое обсуждаемое</a>
+    <a href="{{ root or './' }}faq/">Как это работает</a>
+    <a href="{{ root or './' }}add/">Добавить в каталог</a>
+  </nav>
+</div>
+{% endif %}
 <main id="main">
 {% block main %}{% endblock %}
 </main>
@@ -76,6 +96,25 @@
   }
   window.addEventListener("scroll", function () { if (!busy) { busy = true; requestAnimationFrame(upd); } }, { passive: true });
   h.addEventListener("focusin", function () { h.classList.remove("is-hidden"); });
+})();
+/* бургер: меню разделов на телефоне */
+(function () {
+  var b = document.getElementById("head-burger"), m = document.getElementById("head-menu"), h = document.querySelector(".site-head");
+  if (!b || !m) return;
+  function setH() { if (h) h.parentNode.style.setProperty("--head-h", h.offsetHeight + "px"); }
+  function close() { m.hidden = true; b.setAttribute("aria-expanded", "false"); document.body.classList.remove("menu-open"); }
+  function open() {
+    setH();
+    m.hidden = false;
+    b.setAttribute("aria-expanded", "true");
+    document.body.classList.add("menu-open");
+    if (h) h.classList.remove("is-hidden");
+  }
+  b.addEventListener("click", function () { if (m.hidden) open(); else close(); });
+  m.addEventListener("click", function (e) { if (e.target.closest("a")) close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
+  window.addEventListener("resize", function () { if (window.innerWidth > 860 && !m.hidden) close(); });
+  setH();
 })();
 </script>
 <script>

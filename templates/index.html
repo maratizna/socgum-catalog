@@ -82,6 +82,8 @@
       <label class="sel">Порядок
         <select id="sort">
           <option value="new">Недавно добавленные</option>
+          <option value="comments">По обсуждению</option>
+          <option value="rating">По оценке</option>
           <option value="concert">Как в концерте</option>
           <option value="title">По названию</option>
           <option value="collective">По коллективу</option>
@@ -125,6 +127,7 @@
   <li class="card" data-id="{{ n.id }}" data-concert="{{ n.concert.slug }}" data-season="{{ n.concert.season }}" data-type="{{ n.concert.ctype }}"
       data-direction="{% for d in n.directions %}{{ d.slug }}{% if not loop.last %} {% endif %}{% endfor %}"
       data-order="{{ loop.index0 }}" data-row="{{ n.row }}" data-title="{{ n.title }}" data-collective="{{ n.collective }}" data-cname="{{ n.concert.name }}"{% if n.offstage %} data-off="1"{% endif %}
+      data-comments="{{ n.stat_comments or 0 }}" data-rating="{{ n.stat_rating or 0 }}" data-votes="{{ n.stat_votes or 0 }}"
       data-search="{{ ([n.title, n.collective, n.concert.name, n.concert.topic, n.concert.season]
         + n.directions|map(attribute='name')|list
         + n.choreographers + n.performers)|join(' ') }}">
