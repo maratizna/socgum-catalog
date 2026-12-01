@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "_dicon.html" import dicon with context %}
 {% block body_class %}page-number{% endblock %}
+{% block head_extra %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"CreativeWork","name":{{ n.title|tojson }},"inLanguage":"ru"{% if canonical %},"url":{{ canonical|tojson }}{% endif %}{% if og_image %},"image":{{ og_image|tojson }}{% endif %}{% if n.collective %},"creator":{"@type":"PerformingGroup","name":{{ n.collective|tojson }}}{% endif %}{% if description %},"description":{{ description|striptags|tojson }}{% endif %}}
+</script>
+{% endblock %}
 {% block main %}
 {% set own_video = n.video_obj is not none %}
 {% set pv = n.video_obj if own_video else video %}
@@ -10,6 +15,7 @@
     <div class="number-main">
       <h1{% if not n.collective %} class="h1-solo"{% endif %}>{{ n.title }}</h1>
       {% if n.collective %}<p class="collective">{{ n.collective }}</p>{% endif %}
+      {% if n.concert.season or n.directions or n.start or n.stat_rating_s %}<p class="num-meta">{% if n.concert.season %}<span>{{ n.concert.season }}</span>{% endif %}{% if n.directions %}<span>{{ n.directions[0].name }}</span>{% endif %}{% if n.start %}<span>запись с {{ n.start|hms }}</span>{% endif %}{% if n.stat_rating_s %}<span>★ {{ n.stat_rating_s }}</span>{% endif %}</p>{% endif %}
 
       <div class="stage" id="stage"
         {% if can_play %}data-oid="{{ pv.oid }}" data-vid="{{ pv.id }}" data-hash="{{ pv.hash }}" data-host="{{ pv.host }}"
