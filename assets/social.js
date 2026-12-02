@@ -302,6 +302,7 @@
   }
 
   function signIn() {
+    if (window.SGLegal && !window.SGLegal.ok()) { window.SGLegal.gate(signIn); return; }
     var old = document.getElementById("auth-dialog");
     if (old) old.remove();
     var mode = "login";
@@ -3868,6 +3869,14 @@
       return boxEl;
     }
 
+    function consentRow() {
+      var a1 = el("a", { href: ROOT + "terms/", target: "_blank", rel: "noopener", text: "Пользовательским соглашением" });
+      var a2 = el("a", { href: ROOT + "privacy/", target: "_blank", rel: "noopener", text: "Политикой обработки персональных данных" });
+      return el("label", { class: "legal-check" },
+        el("input", { type: "checkbox", name: "consent", required: true }),
+        el("span", null, "Принимаю ", a1, " и даю согласие на обработку данных по ", a2, "."));
+    }
+
     function submitNew(kind, fields, form, doneTitle) {
       if (D.busy) return;
       D.busy = true;
@@ -4013,6 +4022,7 @@
         topic: "Название", date: "Дата", video: "Ссылка на запись", video2: "Вторая запись",
         ctype: "Тип концерта", season: "Сезон", cover: "Аватарка", about: "Описание",
       }));
+      form.append(consentRow());
       form.append(el("div", { class: "add-actions" },
         el("button", { type: "submit", class: "btn", text: "Отправить заявку" }),
         el("span", { class: "msg", role: "status" })));
@@ -4081,6 +4091,7 @@
         performers: "Участники", choreographers: "Постановщики", start: "Начало", end: "Конец",
         start2: "Начало 2", end2: "Конец 2", links: "Ссылки", about: "Описание", cover: "Аватарка",
       }));
+      form.append(consentRow());
       form.append(el("div", { class: "add-actions" },
         el("button", { type: "submit", class: "btn", text: "Отправить заявку" }),
         el("span", { class: "msg", role: "status" })));
@@ -4350,6 +4361,7 @@
         cover: "Обложка", photos: "Фото номера", video: "Видео номера", start: "Начало", end: "Конец",
         video2: "Вторая запись",
       }));
+      form.append(consentRow());
       form.append(el("div", { class: "add-actions" },
         el("button", { type: "submit", class: "btn", text: "Отправить заявку" }),
         el("span", { class: "msg", role: "status" })));

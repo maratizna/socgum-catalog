@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body_class %}page-legal{% endblock %}
+{% block main %}
+<article class="legal-doc">
+  <header class="legal-head">
+    <p class="legal-kicker">Правила сайта</p>
+    <h1>{{ legal_title }}</h1>
+    {% if legal_lead %}<p class="legal-lead">{{ legal_lead }}</p>{% endif %}
+  </header>
+  <div class="legal-body">{{ body|safe }}</div>
+  <footer class="legal-foot">
+    <p>Редакция от {{ build_date }}. Вопросы и обращения: <a href="mailto:maratizna@gmail.com">maratizna@gmail.com</a>.</p>
+  </footer>
+</article>
+{% endblock %}

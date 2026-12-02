@@ -79,6 +79,16 @@
     {% if firebase %}<a href="{{ root or './' }}faq/">Как это работает</a>{% endif %}
     {% if home_url %}<a href="{{ home_url }}">{{ home_label }}</a>{% endif %}
   </nav>
+  <div class="foot-legal">
+    <p class="foot-legal-links">
+      <a href="{{ root or './' }}cookies/">Cookie</a>
+      <a href="{{ root or './' }}privacy/">Персональные данные</a>
+      <a href="{{ root or './' }}terms/">Соглашение</a>
+      <a href="{{ root or './' }}recommendations/">Рекомендации</a>
+      <button type="button" class="foot-linkbtn" id="cookie-settings">Настроить cookie</button>
+    </p>
+    <p class="foot-owner">Сайт ведёт студенческое объединение «СоцГум» Самарского университета · <a href="mailto:maratizna@gmail.com">maratizna@gmail.com</a> · <span class="age-mark">12+</span></p>
+  </div>
   <p class="foot-stats">{{ stat_numbers }} · {{ stat_concerts }} · {{ stat_people }}</p>
 </footer>
 <p id="net-bar" class="net-bar" role="status" hidden>Нет соединения. Показано то, что сохранено на устройстве.</p>
@@ -150,6 +160,8 @@
 </script>
 {% block scripts %}{% endblock %}
 <script src="{{ root }}assets/lightbox.js?v={{ asset_v }}" defer></script>
+<script src="{{ root }}assets/legal.js?v={{ asset_v }}" defer></script>
+<script src="{{ root }}assets/slow.js?v={{ asset_v }}" defer></script>
 {% if firebase %}<script type="module" src="{{ root }}assets/social.js?v={{ asset_v }}"></script>{% endif %}
 </body>
 </html>

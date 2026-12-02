@@ -13,8 +13,7 @@
 <article class="number">
   <div class="number-grid">
     <div class="number-main">
-      <p class="back"><a href="{{ root or './' }}">← На главную</a></p>
-    <h1{% if not n.collective %} class="h1-solo"{% endif %}>{{ n.title }}</h1>
+          <h1{% if not n.collective %} class="h1-solo"{% endif %}>{{ n.title }}</h1>
       {% if n.collective %}<p class="collective">{{ n.collective }}</p>{% endif %}
 
       <div class="stage" id="stage"

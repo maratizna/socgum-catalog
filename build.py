@@ -1211,7 +1211,7 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
     today = dt.date.today().isoformat()
     fbc = cfg.get("firebase") or {}
     firebase = {k: fbc[k] for k in ("apiKey", "authDomain", "projectId", "appId") if fbc.get(k)} if fbc.get("apiKey") and fbc.get("projectId") else None
-    asset_v = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("style.css", "app.js", "lightbox.js", "social.js", "graph.js", "dir-icons.svg", "player.js"))).hexdigest()[:8]
+    asset_v = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("style.css", "app.js", "lightbox.js", "social.js", "graph.js", "dir-icons.svg", "player.js", "legal.js", "slow.js"))).hexdigest()[:8]
     stat = {
         "numbers": f"{len(numbers)} {ru_plural(len(numbers), 'номер', 'номера', 'номеров')}",
         "concerts": f"{len(concerts)} {ru_plural(len(concerts), 'концерт', 'концерта', 'концертов')}",
@@ -1264,6 +1264,7 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
         n["stat_votes"] = int(s.get("n") or 0)
         n["stat_rating"] = float(s.get("r") or 0)
         n["stat_rating_s"] = ("%.1f" % n["stat_rating"]).replace(".", ",") if n["stat_rating"] else ""
+        n["stat_rating_avg"] = ("%.1f" % (n["stat_rating"] * 5 / 26)).replace(".", ",") if n["stat_rating"] else ""
 
     _hero = next((x for x in all_numbers if x.get("has_cover")), all_numbers[0] if all_numbers else None)
     write(TMP / "index.html", env.get_template("index.html").render(
@@ -1341,6 +1342,23 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
             canonical=f"{site_url}/faq/" if site_url else "", og_image="",
             description="Как добавить номер или концерт в каталог, как проверяются заявки и обновляется сайт.", **ctx_common))
 
+    # правовые страницы: cookie, персональные данные, соглашение, рекомендации
+    legal_pages = [
+        ("cookies", "Политика cookie", "Какие файлы cookie использует сайт, зачем они и как от них отказаться."),
+        ("privacy", "Политика обработки персональных данных", "Какие данные собирает сайт, зачем, кому передаются и как их удалить."),
+        ("terms", "Пользовательское соглашение", "Правила сайта: что можно публиковать, как работает модерация и заявки."),
+        ("recommendations", "Правила рекомендательных технологий", "Как подбираются «Похожие номера» и «Самое обсуждаемое» и как отказаться от рекомендаций."),
+    ]
+    for _slug, _ltitle, _llead in legal_pages:
+        _cpath = ROOT / "content" / "legal" / f"{_slug}.html"
+        if not _cpath.exists():
+            report.warn("Право", 0, f"Нет файла content/legal/{_slug}.html — страница /{_slug}/ не собрана.")
+            continue
+        write(TMP / _slug / "index.html", env.get_template("legal.html").render(
+            root="../", body=_cpath.read_text(encoding="utf-8"), legal_title=_ltitle, legal_lead=_llead,
+            page_title=f"{_ltitle}: {cfg['site_title']}", canonical=f"{site_url}/{_slug}/" if site_url else "",
+            og_image="", description=_llead, **ctx_common))
+
     # работа без сети: манифест приложения, страница «нет соединения», сервис-воркер
     write(TMP / "manifest.webmanifest", json.dumps({
         "name": cfg["site_title"], "short_name": "СоцГум", "description": cfg.get("lead", ""), "lang": "ru",
@@ -1351,7 +1369,7 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
         ensure_ascii=False, indent=1))
     write(TMP / "offline.html", env.get_template("offline.html").render(
         root=base_path, page_title=f"Нет соединения: {cfg['site_title']}", canonical="", og_image="", description="", **{**ctx_common, "firebase": None}))
-    core = ["./", "offline.html", "catalog.json", "rate.json", "manifest.webmanifest",
+    core = ["./", "offline.html", "catalog.json", "rate.json", "manifest.webmanifest", f"assets/legal.js?v={asset_v}", f"assets/slow.js?v={asset_v}",
             f"assets/style.css?v={asset_v}", f"assets/app.js?v={asset_v}", f"assets/lightbox.js?v={asset_v}", f"assets/graph.js?v={asset_v}", f"assets/dir-icons.svg?v={asset_v}"]
     if firebase:
         core.append(f"assets/social.js?v={asset_v}")
@@ -1452,6 +1470,7 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
         urls = [f"{site_url}/"] + [f"{site_url}/concerts/"] + [f"{site_url}/n/{n['id']}/" for n in numbers.values()] + [f"{site_url}/p/{p['slug']}/" for p in people.values()]
         if firebase:
             urls.append(f"{site_url}/faq/")
+        urls += [f"{site_url}/{s}/" for s in ("cookies", "privacy", "terms", "recommendations")]
         write(TMP / "sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
               + "".join(f"<url><loc>{html.escape(u)}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n")
         write(TMP / "robots.txt", f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n")
