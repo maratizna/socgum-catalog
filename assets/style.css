@@ -1183,8 +1183,8 @@ body.lb-on{overflow:hidden}
 
 /* фото номера */
 .num-photos{margin:14px 0 0}
-.num-photos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.num-photo{padding:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--coal);cursor:zoom-in;aspect-ratio:4/3}
+.num-photos-grid{display:flex}
+.num-photo{position:relative;padding:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--coal);cursor:zoom-in;aspect-ratio:4/3}
 .num-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .num-photo:hover{border-color:var(--ember)}
 @media (max-width:760px){.c-imgs{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.num-photos-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
@@ -1509,3 +1509,21 @@ body.lb-on{overflow:hidden}
   .next-block{flex-direction:column;align-items:flex-start;gap:14px;padding:18px}
   .block-head-row{flex-wrap:wrap;gap:6px}
 }
+
+
+/* «Фото номера» — карусель с примагничиванием и краем следующего кадра */
+.num-photos-grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overscroll-behavior-x:contain}
+.num-photos-grid::-webkit-scrollbar{height:6px}
+.num-photos-grid::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-pill)}
+.num-photos-grid>.num-photo{flex:0 0 auto;width:clamp(62vw,32vw,340px);scroll-snap-align:start;margin:0}
+@media (min-width:900px){.num-photos-grid>.num-photo{width:clamp(240px,28vw,320px)}}
+
+/* «Фото зрителей» — чуть уже, чтобы справа был виден край следующего кадра */
+@media (min-width:761px){.c-photos-grid>.c-photo{width:clamp(200px,26vw,300px)}}
+
+/* Нет видео: обложка + подсказка и кнопка (D6) */
+.stage-empty{position:absolute;left:14px;right:14px;bottom:14px;display:grid;gap:6px;padding:14px 16px;border-radius:var(--r-lg);background:rgba(9,5,0,.82);border:1px solid var(--line);backdrop-filter:blur(4px);max-width:min(460px,calc(100% - 28px))}
+.stage-empty-t{margin:0;color:var(--ink);font-weight:600;font-size:var(--fs-17)}
+.stage-empty-s{margin:0;color:var(--ash);font-size:var(--fs-15);line-height:1.45}
+.stage-empty .btn{justify-self:start;margin-top:4px}
+@media (max-width:620px){.stage-empty{left:10px;right:10px;bottom:10px;padding:12px;max-width:none}.stage-empty-s{display:none}}

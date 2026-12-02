@@ -37,7 +37,11 @@
         {% elif watch_links %}
         <div class="stage-note stage-links">{% for l in watch_links %}<a class="add-btn add-btn-s" href="{{ l.url }}" rel="noopener" target="_blank">Смотреть запись {{ l.label }}</a> {% endfor %}</div>
         {% elif not n.offstage %}
-        <p class="stage-note">Запись концерта пока не добавлена.</p>
+        <div class="stage-empty">
+          <p class="stage-empty-t">Запись появится, когда её добавят</p>
+          <p class="stage-empty-s">Обложка уже есть. Запись, таймкод и фото можно добавить через заявку.</p>
+          <a class="btn btn-s" href="{{ root or './' }}add/?n={{ n.id }}">Дополнить номер</a>
+        </div>
         {% endif %}
       </div>
       {% if can_play and watch_links %}
@@ -47,7 +51,7 @@
       {% if n.photos_list %}
       <section class="num-photos" aria-label="Фото номера">
         <h2 class="mat-h">Фото номера</h2>
-        <div class="num-photos-grid">{% for u in n.photos_list %}<button class="num-photo" type="button" data-src="{{ u }}" aria-label="Открыть фото"><img src="{{ u }}" alt="Фото номера" loading="lazy" decoding="async" onerror="this.parentNode.hidden=true"></button>{% endfor %}</div>
+        <div class="num-photos-grid" tabindex="0" aria-label="Фото номера: листайте вбок">{% for u in n.photos_list %}<button class="num-photo" type="button" data-src="{{ u }}" aria-label="Открыть фото"><img src="{{ u }}" alt="Фото номера" loading="lazy" decoding="async" onerror="this.parentNode.hidden=true"></button>{% endfor %}</div>
       </section>
       {% endif %}
       <div class="num-actions">

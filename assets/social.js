@@ -1470,7 +1470,20 @@
     function drawList() {
       clear(list);
       if (!loaded) { sortBar.hidden = true; list.append(skeletonList(3, "comment")); return; }
-      if (fail) { sortBar.hidden = true; list.append(errorState(fail, function () { loadComments(true).then(draw); })); return; }
+      if (fail) {
+        sortBar.hidden = true;
+        var needLogin = /permission|insufficient|denied/i.test(fail);
+        list.append(errorState(
+          needLogin ? "Комментарии временно недоступны: опубликуйте актуальные правила базы." : "Не удалось загрузить комментарии. Проверьте соединение и попробуйте снова.",
+          function () { loadComments(true).then(draw); }));
+        if (!drawList.onlineBound) {
+          drawList.onlineBound = true;
+          window.addEventListener("online", function () {
+            if (fail) { fail = ""; loadComments(true).then(draw); }
+          });
+        }
+        return;
+      }
       var top = comments.filter(function (c) { return !c.parentId; });
       var byParent = {};
       comments.forEach(function (c) { if (c.parentId) (byParent[c.parentId] = byParent[c.parentId] || []).push(c); });
