@@ -85,20 +85,15 @@
       {% if n.about %}<div class="about"><p>{{ n.about }}</p></div>{% endif %}
 
       {% if n.people.choreographers %}
-      <section class="people" aria-labelledby="ch-h">
-        <h2 id="ch-h">Кто делал</h2>
-        <ul class="chips">
-          {% for p in n.people.choreographers %}<li><a class="chip chip-ch" href="{{ root }}p/{{ p.slug }}/"><span class="chip-role">постановщик</span><b>{{ p.name }}</b></a></li>{% endfor %}
-          {% for p in n.people.performers %}<li><a class="chip chip-pf" href="{{ root }}p/{{ p.slug }}/"><span class="chip-role">участник</span><b>{{ p.name }}</b></a></li>{% endfor %}
-        </ul>
+      <section class="people" aria-labelledby="ch-h"><h2 id="ch-h">Постановщики</h2>
+        <ul>{% for p in n.people.choreographers %}<li><a href="{{ root }}p/{{ p.slug }}/">{{ p.name }}</a></li>{% endfor %}</ul>
       </section>
-      {% elif n.people.performers %}
-      <section class="people" aria-labelledby="ch-h">
-        <h2 id="ch-h">Кто делал</h2>
-        <ul class="chips">
-          {% for p in n.people.performers %}<li><a class="chip chip-pf" href="{{ root }}p/{{ p.slug }}/"><span class="chip-role">участник</span><b>{{ p.name }}</b></a></li>{% endfor %}
-        </ul>
-      </section>
+      {% endif %}
+      {% if n.people.performers %}
+      <details class="people people-fold" id="performers" open>
+        <summary><h2 id="pf-h">Участники <span class="people-n">{{ n.people.performers|length }}</span></h2></summary>
+        <ul>{% for p in n.people.performers %}<li><a href="{{ root }}p/{{ p.slug }}/">{{ p.name }}</a></li>{% endfor %}</ul>
+      </details>
       {% endif %}
 
       {% if n.related %}

@@ -157,13 +157,6 @@
 </div>
 {% endblock %}
 {% block after_main %}
-<section class="next-block">
-  <div class="next-copy">
-    <h2 class="block-h">Концерты</h2>
-    <p>Все вечера и учебные годы каталога: от «Гала-концерта университета» до студвесен. У каждого — номера, записи и ссылки на материалы.</p>
-  </div>
-  <a class="btn btn-outline" href="{{ root or './' }}concerts/">Все концерты</a>
-</section>
-{% include "_dice.html" %}{% endblock %}
+{% endblock %}
 {% block scripts %}<script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>
 <script src="{{ root }}assets/player.js?v={{ asset_v }}" defer></script>{% endblock %}

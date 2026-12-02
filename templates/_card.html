@@ -7,5 +7,5 @@
   <span class="card-title">{{ n.title }}</span>
 </a>
 <p class="card-sub">{% if n.collective %}{{ n.collective }}{% else %}{{ n.concert.name }}{% endif %}</p>
-{% if n.stat_rating_s or n.stat_comments %}<p class="card-meta">{% if n.stat_rating_s %}<span class="card-rate" title="Средняя оценка зрителей (из 5)">★ {{ n.stat_rating_avg }}</span>{% endif %}{% if n.stat_comments %}<span class="card-com" title="Комментарии">💬 {{ n.stat_comments }}</span>{% endif %}</p>{% endif %}
+{% if n.stat_rating_s or n.stat_comments %}<p class="card-meta">{% if n.stat_rating_s %}<span class="card-rate" title="Средняя оценка зрителей (из 5)">★ {{ n.stat_rating_s }}<span class="card-of">/26</span></span>{% endif %}{% if n.stat_comments %}<span class="card-com" title="Комментарии">💬 {{ n.stat_comments }}</span>{% endif %}</p>{% endif %}
 {% if roles %}<p class="card-role">{{ roles|join(" и ") }}</p>{% endif %}
