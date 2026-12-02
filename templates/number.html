@@ -13,7 +13,8 @@
 <article class="number">
   <div class="number-grid">
     <div class="number-main">
-      <h1{% if not n.collective %} class="h1-solo"{% endif %}>{{ n.title }}</h1>
+      <p class="back"><a href="{{ root or './' }}">← На главную</a></p>
+    <h1{% if not n.collective %} class="h1-solo"{% endif %}>{{ n.title }}</h1>
       {% if n.collective %}<p class="collective">{{ n.collective }}</p>{% endif %}
 
       <div class="stage" id="stage"
@@ -81,15 +82,20 @@
       {% if n.about %}<div class="about"><p>{{ n.about }}</p></div>{% endif %}
 
       {% if n.people.choreographers %}
-      <section class="people" aria-labelledby="ch-h"><h2 id="ch-h">Постановщики</h2>
-        <ul>{% for p in n.people.choreographers %}<li><a href="{{ root }}p/{{ p.slug }}/">{{ p.name }}</a></li>{% endfor %}</ul>
+      <section class="people" aria-labelledby="ch-h">
+        <h2 id="ch-h">Кто делал</h2>
+        <ul class="chips">
+          {% for p in n.people.choreographers %}<li><a class="chip chip-ch" href="{{ root }}p/{{ p.slug }}/"><span class="chip-role">постановщик</span><b>{{ p.name }}</b></a></li>{% endfor %}
+          {% for p in n.people.performers %}<li><a class="chip chip-pf" href="{{ root }}p/{{ p.slug }}/"><span class="chip-role">участник</span><b>{{ p.name }}</b></a></li>{% endfor %}
+        </ul>
       </section>
-      {% endif %}
-      {% if n.people.performers %}
-      <details class="people people-fold" id="performers" open>
-        <summary><h2 id="pf-h">Участники <span class="people-n">{{ n.people.performers|length }}</span></h2></summary>
-        <ul>{% for p in n.people.performers %}<li><a href="{{ root }}p/{{ p.slug }}/">{{ p.name }}</a></li>{% endfor %}</ul>
-      </details>
+      {% elif n.people.performers %}
+      <section class="people" aria-labelledby="ch-h">
+        <h2 id="ch-h">Кто делал</h2>
+        <ul class="chips">
+          {% for p in n.people.performers %}<li><a class="chip chip-pf" href="{{ root }}p/{{ p.slug }}/"><span class="chip-role">участник</span><b>{{ p.name }}</b></a></li>{% endfor %}
+        </ul>
+      </section>
       {% endif %}
 
       {% if n.related %}
@@ -120,8 +126,8 @@
         <div class="similar-body" id="similar-body"></div>
         {% if n.prev_num or n.next_num %}
         <nav class="num-prev-next pn-mobile" aria-label="Другие номера этого концерта">
-          {% if n.prev_num %}<a class="pn-prev" href="{{ root or './' }}n/{{ n.prev_num.id }}/"><span aria-hidden="true">←</span> {{ n.prev_num.title }}</a>{% endif %}
-          {% if n.next_num %}<a class="pn-next" href="{{ root or './' }}n/{{ n.next_num.id }}/">{{ n.next_num.title }} <span aria-hidden="true">→</span></a>{% endif %}
+          {% if n.prev_num %}<a class="pn-prev" href="{{ root or './' }}n/{{ n.prev_num.id }}/" aria-label="Предыдущий номер: {{ n.prev_num.title }}" title="{{ n.prev_num.title }}"><span aria-hidden="true">←</span></a>{% endif %}
+          {% if n.next_num %}<a class="pn-next" href="{{ root or './' }}n/{{ n.next_num.id }}/" aria-label="Следующий номер: {{ n.next_num.title }}" title="{{ n.next_num.title }}"><span aria-hidden="true">→</span></a>{% endif %}
         </nav>
         {% endif %}
       </details>
@@ -129,8 +135,8 @@
       {% endif %}
       {% if n.prev_num or n.next_num %}
       <nav class="num-prev-next pn-desktop" aria-label="Другие номера этого концерта">
-        {% if n.prev_num %}<a class="pn-prev" href="{{ root or './' }}n/{{ n.prev_num.id }}/"><span aria-hidden="true">←</span> {{ n.prev_num.title }}</a>{% endif %}
-        {% if n.next_num %}<a class="pn-next" href="{{ root or './' }}n/{{ n.next_num.id }}/">{{ n.next_num.title }} <span aria-hidden="true">→</span></a>{% endif %}
+        {% if n.prev_num %}<a class="pn-prev" href="{{ root or './' }}n/{{ n.prev_num.id }}/" aria-label="Предыдущий номер: {{ n.prev_num.title }}" title="{{ n.prev_num.title }}"><span aria-hidden="true">←</span></a>{% endif %}
+        {% if n.next_num %}<a class="pn-next" href="{{ root or './' }}n/{{ n.next_num.id }}/" aria-label="Следующий номер: {{ n.next_num.title }}" title="{{ n.next_num.title }}"><span aria-hidden="true">→</span></a>{% endif %}
       </nav>
       {% endif %}
     </aside>
