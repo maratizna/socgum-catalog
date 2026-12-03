@@ -1171,29 +1171,58 @@ def og_wrap(draw, text, font, maxw):
     return lines
 
 
-def og_compose(img, outdir, title, kicker="", sub="", dim=0.52):
-    """1200×630: затемнённый кадр + бренд, концерт, крупное название, подпись."""
+def og_person_base():
+    """Тёплый фон для карточки человека: глубокий коричневый + оранжевое свечение."""
+    bg = Image.new("RGB", (OG_W, OG_H), (10, 5, 2))
+    d = ImageDraw.Draw(bg)
+    for y in range(OG_H):
+        k = y / OG_H
+        d.line([(0, y), (OG_W, y)], fill=(int(10 + 18 * k), int(5 + 9 * k), int(2 + 4 * k)))
+    glow = Image.new("RGB", (OG_W, OG_H), (0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([OG_W * 0.42, -OG_H * 0.45, OG_W * 1.30, OG_H * 1.10], fill=(132, 52, 14))
+    glow = glow.filter(ImageFilter.GaussianBlur(140))
+    return Image.blend(bg, glow, 0.6)
+
+
+def og_compose(img, outdir, title, kicker="", sub="", dim=0.22):
+    """1200×630: кадр + мягкие затемнения, бренд, концерт, крупное название, подпись."""
     outdir.mkdir(parents=True, exist_ok=True)
     _fit = ImageOps.fit(img, (OG_W, OG_H + 6), Image.LANCZOS, centering=(0.5, 0.35))
     og = _fit.crop((0, 3, OG_W, OG_H + 3)).convert("RGB")
     og = Image.blend(og, Image.new("RGB", og.size, (8, 4, 1)), dim)
-    overlay = Image.new("RGBA", og.size, (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
+
+    # слева — подложка под текстом: плавно от 0 до 62% ширины
+    cover_l = Image.new("RGBA", og.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(cover_l)
     for x in range(OG_W):
-        a = int(238 * max(0.0, 1 - x / (OG_W * 0.86)) ** 1.45)
+        a = int(170 * max(0.0, 1 - x / (OG_W * 0.62)) ** 1.6)
         if a:
-            od.line([(x, 0), (x, OG_H)], fill=(6, 3, 1, a))
-    for y in range(int(OG_H * 0.38), OG_H):
-        a = int(205 * max(0.0, (y - OG_H * 0.38) / (OG_H * 0.62)) ** 1.45)
+            ld.line([(x, 0), (x, OG_H)], fill=(6, 3, 1, a))
+    og = Image.alpha_composite(og.convert("RGBA"), cover_l).convert("RGB")
+    # снизу — под названием и подписью
+    cover_b = Image.new("RGBA", og.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(cover_b)
+    for y in range(int(OG_H * 0.5), OG_H):
+        a = int(130 * max(0.0, (y - OG_H * 0.5) / (OG_H * 0.5)) ** 1.5)
         if a:
-            od.line([(0, y), (OG_W, y)], fill=(6, 3, 1, a))
-    og = Image.alpha_composite(og.convert("RGBA"), overlay).convert("RGB")
+            ld.line([(0, y), (OG_W, y)], fill=(6, 3, 1, a))
+    og = Image.alpha_composite(og.convert("RGBA"), cover_b).convert("RGB")
+    # сверху — под брендом
+    cover_t = Image.new("RGBA", og.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(cover_t)
+    for y in range(0, int(OG_H * 0.2)):
+        a = int(95 * max(0.0, 1 - y / (OG_H * 0.2)) ** 1.4)
+        if a:
+            ld.line([(0, y), (OG_W, y)], fill=(6, 3, 1, a))
+    og = Image.alpha_composite(og.convert("RGBA"), cover_t).convert("RGB")
+
     d = ImageDraw.Draw(og)
     f_brand, f_kick, f_title, f_sub = og_font(21), og_font(20), og_font(60), og_font(21)
     if f_brand:
         d.text((64, 42), "НОМЕРА  СОЦГУМА", font=f_brand, fill=(255, 139, 54))
         if kicker and f_kick:
-            d.text((64, 78), str(kicker)[:90], font=f_kick, fill=(216, 194, 174))
+            d.text((64, 78), str(kicker)[:90], font=f_kick, fill=(226, 206, 188))
         lines = og_wrap(d, title, f_title, 780)[:3] if f_title else []
         if lines:
             lh = 68
@@ -1205,7 +1234,7 @@ def og_compose(img, outdir, title, kicker="", sub="", dim=0.52):
                 d.text((92, y), line, font=f_title, fill=(255, 247, 242))
                 y += lh
         if sub and f_sub:
-            d.text((64, OG_H - 52), str(sub)[:120], font=f_sub, fill=(182, 164, 148))
+            d.text((64, OG_H - 52), str(sub)[:120], font=f_sub, fill=(196, 178, 162))
     og.save(outdir / "og.jpg", "JPEG", quality=86, optimize=True, progressive=True)
 
 
@@ -1438,8 +1467,8 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
             for r in item.get("roles") or []:
                 if r not in _roles:
                     _roles.append(r)
-        og_compose(placeholder("person-" + p["slug"]), TMP / "img" / "people" / p["slug"], p["name"],
-                   "Номера СоцГума · страница человека", " · ".join(_roles[:3]), dim=0.2)
+        og_compose(og_person_base(), TMP / "img" / "people" / p["slug"], p["name"],
+                   "Номера СоцГума · страница человека", " · ".join(_roles[:3]), dim=0.0)
         write(TMP / "p" / p["slug"] / "index.html", env.get_template("person.html").render(
             root="../../", p=p, page_title=f"{p['name']}: {cfg['site_title']}",
             canonical=f"{site_url}/p/{p['slug']}/" if site_url else "",
