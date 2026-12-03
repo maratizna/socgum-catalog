@@ -5209,7 +5209,7 @@
       } else {
         var tabTitles = { numbers: "Номера", concerts: "Концерты", people: "Люди" };
         var totalItems = items().length;
-        var listFold = foldSection("list", tabTitles[A.tab] + " каталога", { open: true, count: totalItems });
+        var listFold = foldSection("list-" + A.tab, tabTitles[A.tab] + " каталога", { open: true, count: totalItems });
         var slotEl = el("div", { class: "adm-list-slot", id: "adm-list-slot" });
         slotEl.append(renderList());
         listFold.body.append(slotEl);
