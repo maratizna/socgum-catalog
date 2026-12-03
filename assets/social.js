@@ -4589,7 +4589,7 @@
     }
     function loadReports() {
       A.reportsErr = false;
-      return getDocs(query(fcol("reports"), where("status", "==", "new"), limit(20))).then(function (snap) {
+      return fb.f.getDocs(fb.f.query(fcol("reports"), fb.f.where("status", "==", "new"), fb.f.limit(20))).then(function (snap) {
         var list = [];
         snap.forEach(function (d) { var o = d.data(); o.id = d.id; list.push(o); });
         list.sort(function (a, b) { return tsMs(b.createdAt) - tsMs(a.createdAt); });
