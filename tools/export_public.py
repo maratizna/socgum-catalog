@@ -59,8 +59,9 @@ def main():
     for d in list_docs(token, "users"):
         uid = doc_id(d)
         f = d.get("fields", {})
+        status = text(f, "avatarStatus") or "approved"
         users[uid] = {
-            "a": text(f, "avatar"),
+            "a": text(f, "avatar") if status == "approved" else "",
             "n": text(f, "nick"),
             "m": text(f, "name"),
             "l": ae.plain(f.get("links") or {}) or {},

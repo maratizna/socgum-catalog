@@ -326,51 +326,54 @@
     function busy(on) { buttons.forEach(function (b) { b.disabled = on; }); }
 
     function draw() {
-      clear(body); buttons = [];
-      var reg = mode === "register", reset = mode === "reset";
-      body.append(el("h2", { text: reset ? "Восстановление пароля" : reg ? "Регистрация" : "Вход" }));
-      if (!reset) {
-        var g = el("button", { type: "button", class: "btn btn-wide", text: "Продолжить с Google", onclick: function () { busy(true); finish(signInGoogle()); } });
-        buttons.push(g);
-        body.append(g, el("p", { class: "c-hint auth-or", text: "или по e-mail" }));
+      clear(box);
+      if (window.SGSlow && window.SGSlow.done && state.ready) window.SGSlow.done();
+      if (!state.ready) { box.append(loadingState("Проверяем вход…")); return; }
+      if (!state.user) {
+        box.append(signInPrompt("Войдите, чтобы править каталог", "Правка каталога доступна администраторам сайта. Войти можно через Google или по e-mail."));
+        return;
       }
-      var name = el("input", { class: "c-input", type: "text", autocomplete: "name", maxlength: "100", required: true, "aria-label": "Имя и фамилия" });
-      var email = el("input", { class: "c-input", type: "email", autocomplete: "email", required: true, "aria-label": "E-mail" });
-      var pass = el("input", { class: "c-input", type: "password", autocomplete: reg ? "new-password" : "current-password", minlength: "6", required: true, "aria-label": "Пароль" });
-      var submit = el("button", { type: "submit", class: "btn btn-wide", text: reset ? "Отправить письмо" : reg ? "Зарегистрироваться" : "Войти" });
-      buttons.push(submit);
-      var f = el("form", { class: "auth-form", onsubmit: function (ev) {
-        ev.preventDefault();
-        busy(true); note(body, "");
-        var em = email.value.trim();
-        if (reset) {
-          fb.a.sendPasswordResetEmail(fb.auth, em).then(function () { busy(false); note(body, "Если такой e-mail зарегистрирован, мы отправили на него письмо со ссылкой для нового пароля.", "ok"); },
-            function (e) { busy(false); note(body, authError(e), "err"); });
-        } else if (reg) {
-          var nm = name.value.trim().replace(/\s+/g, " ");
-          if (nm.length < 2) { busy(false); note(body, "Укажите имя и фамилию.", "err"); return; }
-          finish(fb.a.createUserWithEmailAndPassword(fb.auth, em, pass.value).then(function (cred) {
-            return fb.a.updateProfile(cred.user, { displayName: nm })
-              .then(function () { return cred.user.getIdToken(true); })   // имя попадает в токен, по нему работают правила
-              .then(function () { fb.a.sendEmailVerification(cred.user).catch(function () { }); return loadMe(cred.user, true); })
-              .then(refreshViews);
-          }));
-        } else {
-          finish(fb.a.signInWithEmailAndPassword(fb.auth, em, pass.value));
-        }
-      } },
-        reg && el("label", null, "Имя и фамилия", name),
-        reg && el("p", { class: "c-hint", text: "Так вас увидят в комментариях. Постановщикам лучше написать имя так же, как в таблице: тогда страница подтвердится сразу." }),
-        el("label", null, "E-mail", email),
-        !reset && el("label", null, "Пароль" + (reg ? " (не меньше 6 символов)" : ""), pass),
-        submit);
-      body.append(f);
-      var links = el("p", { class: "auth-links" });
-      if (mode !== "login") links.append(el("button", { type: "button", class: "linkbtn", text: "Уже есть аккаунт: войти", onclick: function () { mode = "login"; draw(); } }));
-      if (mode !== "register") links.append(el("button", { type: "button", class: "linkbtn", text: "Зарегистрироваться", onclick: function () { mode = "register"; draw(); } }));
-      if (mode === "login") links.append(el("button", { type: "button", class: "linkbtn", text: "Забыли пароль?", onclick: function () { mode = "reset"; draw(); } }));
-      body.append(links, el("button", { type: "button", class: "linkbtn auth-close", text: "Закрыть", onclick: function () { dlg.close(); } }));
-      note(body, "");
+      if (!state.admin) {
+        box.append(emptyState("Правка каталога только для администраторов",
+          "Ваш аккаунт не отмечен как администратор. Если это ошибка — напишите тому, кто ведёт каталог.",
+          el("a", { class: "btn btn-s", href: ROOT + "account/", text: "В кабинет" })));
+        return;
+      }
+      if (A.dataErr) {
+        box.append(errorState("Не удалось загрузить каталог.", function () { A.dataErr = false; loadData().then(draw); }));
+        return;
+      }
+      if (!A.data) { box.append(loadingState("Загружаем каталог…")); loadData().then(draw); return; }
+
+      var head = el("div", { class: "adm-tools" });
+      var tabs = el("nav", { class: "adm-tabs", "aria-label": "Что правим" });
+      [["numbers", "Номера"], ["concerts", "Концерты"], ["people", "Люди"]].forEach(function (t) {
+        tabs.append(el("button", {
+          type: "button", class: "adm-tab" + (A.tab === t[0] ? " is-on" : ""), text: t[1],
+          onclick: function () {
+            if (A.tab === t[0]) return;
+            A.qBy[A.tab] = A.q;
+            A.tab = t[0];
+            A.cur = null;
+            A.q = A.qBy[A.tab] || "";
+            draw();
+          }
+        }));
+      });
+      var search = el("input", { class: "adm-in adm-search", type: "search", placeholder: "Поиск по названию или ID" });
+      search.value = A.q;
+      search.addEventListener("input", function () {
+        A.q = search.value;
+        if (A.cur || !A.listHost) return;
+        clear(A.listHost);
+        A.listHost.append(renderList());
+      });
+      head.append(tabs, search);
+      box.append(head);
+      A.listHost = el("div", { class: "adm-list-host" });
+      A.listHost.append(A.cur ? renderForm() : renderList());
+      box.append(A.listHost);
+      box.append(renderOverview(), renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderHistory(), renderSync());
     }
     draw();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
@@ -385,6 +388,7 @@
   function signOut() { cdrop("me:"); cdrop("ua:"); return fb.a.signOut(fb.auth); }
 
   var avatars = {};   // uid → картинка (строка) или "" если фото нет
+  var avatarStatus = {}; // uid → "pending" | "approved" | "rejected"
   var nicks = {};     // uid → ник из кабинета или "" (если не менялся)
   var realNames = {}; // uid → имя аккаунта (публичное поле users/{uid}.name)
   var userLinks = {};     // uid → ссылки на соцсети { vk, tg, ig, yt, web }
@@ -458,7 +462,12 @@
         (function (chunk) {
           jobs.push(fb.f.getDocs(fb.f.query(fcol("users"), fb.f.where(fb.f.documentId(), "in", chunk))).then(function (s) {
             var got = {}, gotN = {}, gotM = {}, gotL = {};
-            s.forEach(function (d) { var x = d.data(); got[d.id] = x.avatar || ""; gotN[d.id] = x.nick || ""; gotM[d.id] = x.name || ""; gotL[d.id] = x.links || {}; });
+            s.forEach(function (d) {
+              var x = d.data(), st = x.avatarStatus || "approved";
+              avatarStatus[d.id] = st;
+              got[d.id] = st === "approved" ? (x.avatar || "") : "";
+              gotN[d.id] = x.nick || ""; gotM[d.id] = x.name || ""; gotL[d.id] = x.links || {};
+            });
             chunk.forEach(function (u) { useUser(u, got[u], gotN[u], gotM[u], gotL[u]); putUA(u); });
           }, function () { chunk.forEach(function (u) { if (avatars[u] === undefined) useUser(u, "", "", "", {}); }); }));
         })(need.slice(i, i + 30));
@@ -571,19 +580,19 @@
     return avatarLimitLeft().then(function (cur) {
       return Promise.all([shrink(file, 128, 30000), shrink(file, 192, 100000)]).then(function (r) {
         var b = fb.f.writeBatch(fb.db);
-        b.set(fdoc("users/" + u.uid), { avatar: r[0], updatedAt: fb.f.serverTimestamp() }, { merge: true });
+        b.set(fdoc("users/" + u.uid), { avatar: r[0], avatarStatus: "pending", avatarBig: r[1], updatedAt: fb.f.serverTimestamp() }, { merge: true });
         bumpUsage(b, "m", cur, "avatars");
         return b.commit().then(function () {
-          avatars[u.uid] = r[0]; putUA(u.uid); cdrop("comments:");
-          return Promise.all(approvedPids().map(function (pid) { return writeProfile(pid, { avatar: r[1] }); }));
+          avatars[u.uid] = ""; avatarStatus[u.uid] = "pending"; putUA(u.uid); cdrop("comments:");
+          toast("Фото отправлено на проверку администратору. После одобрения появится у комментариев и на вашей странице.");
         }).then(function () { refreshViews(); return r[1]; });
       });
     });
   }
   function clearMyAvatar() {
     var u = state.user;
-    return fb.f.setDoc(fdoc("users/" + u.uid), { avatar: "", updatedAt: fb.f.serverTimestamp() }, { merge: true }).then(function () {
-      avatars[u.uid] = ""; putUA(u.uid); cdrop("comments:");
+    return fb.f.setDoc(fdoc("users/" + u.uid), { avatar: "", avatarStatus: "", updatedAt: fb.f.serverTimestamp() }, { merge: true }).then(function () {
+      avatars[u.uid] = ""; avatarStatus[u.uid] = ""; putUA(u.uid); cdrop("comments:");
       return Promise.all(approvedPids().map(function (pid) { return writeProfile(pid, { avatar: "" }); }));
     }).then(function () { refreshViews(); });
   }
@@ -2924,7 +2933,9 @@
         el("div", null,
           el("button", { type: "button", class: "btn btn-s", text: avatars[u.uid] ? "Заменить фото" : "Загрузить фото", onclick: function () { file.click(); } }),
           avatars[u.uid] && el("button", { type: "button", class: "linkbtn", text: "Убрать фото", onclick: function () { clearMyAvatar().then(loadMine).then(draw, function (e) { note(wrap, errText(e), "err"); }); } }),
-          el("p", { class: "c-hint", text: "Фото видно рядом с вашими комментариями" + on + ". Менять фото можно до " + LIM.avatars + " раз в месяц. Подойдёт любая картинка, она сожмётся и обрежется до квадрата." })),
+          el("p", { class: "c-hint", text: "Фото видно рядом с вашими комментариями" + on + ". Менять фото можно до " + LIM.avatars + " раз в месяц. Подойдёт любая картинка, она сожмётся и обрежется до квадрата." }),
+          avatarStatus[state.user.uid] === "pending" ? el("p", { class: "c-hint", text: "Фото на проверке: администратор увидит его в кабинете и одобрит или отклонит. Пока оно нигде не показывается." }) : null,
+          avatarStatus[state.user.uid] === "rejected" ? el("p", { class: "c-hint", text: "Фото отклонено модератором — загрузите другое." }) : null),
         file);
       return wrap;
     }
@@ -4499,10 +4510,63 @@
     if (!box) return;
     var REPO = "maratizna/socgum-catalog";
     var KIND = { numbers: "number", concerts: "concert", people: "person" };
-    var A = { tab: "numbers", q: "", data: null, dataErr: false, cur: null, busy: false,
+    var A = { tab: "numbers", q: "", qBy: {}, open: {}, listHost: null, data: null, dataErr: false, cur: null, busy: false,
               meta: null, metaErr: false, queue: [], queueErr: false,
               subs: [], subsErr: false, subsBusy: false, reports: [], reportsErr: false, userPhotos: [], photosErr: false };
 
+    /* свернуть/развернуть секцию админки, сохраняя состояние между перерисовками */
+    function foldSection(id, title, opts) {
+      opts = opts || {};
+      var det = el("details", { class: "adm-card adm-fold" });
+      det.open = A.open[id] !== undefined ? A.open[id] : !!opts.open;
+      det.addEventListener("toggle", function () { A.open[id] = det.open; });
+      var sum = el("summary", { class: "adm-sum" }, el("span", { class: "adm-sum-t", text: title }));
+      if (opts.count != null && opts.count !== "") sum.append(el("span", { class: "adm-chip adm-chip-count", text: String(opts.count) }));
+      if (opts.hint) sum.append(el("span", { class: "c-hint adm-sum-hint", text: opts.hint }));
+      var body = el("div", { class: "adm-fold-body" });
+      det.append(sum, body);
+      return { root: det, body: body };
+    }
+    function fmtVal(v) {
+      if (v == null) return "";
+      if (Array.isArray(v)) return v.join(", ");
+      if (typeof v === "object") { try { return JSON.stringify(v); } catch (e) { return ""; } }
+      return String(v);
+    }
+    function fieldLabel(kind, k) {
+      var defs = tabOfKind(kind) === "numbers" ? NUM_FIELDS : tabOfKind(kind) === "concerts" ? CON_FIELDS : PPL_FIELDS;
+      for (var i = 0; i < defs.length; i++) if (defs[i].k === k) return defs[i].label;
+      var map = { start2: "Начало 2", end2: "Конец 2", video2: "Видео 2", direction2: "Ещё направление" };
+      return map[k] || k;
+    }
+    function tabOfKind(kind) {
+      if (kind === "number" || kind === "number-new" || kind === "number-extra") return "numbers";
+      if (kind === "concert" || kind === "concert-new") return "concerts";
+      return "people";
+    }
+    function adminItem(kind, id) {
+      var arr = (A.data && A.data[tabOfKind(kind)]) || [];
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+      return null;
+    }
+    /* «было → станет» для правки/истории: значения из каталога против полей правки */
+    function diffBlock(kind, before, after) {
+      after = after || {};
+      var keys = Object.keys(after);
+      if (!keys.length) return null;
+      var box = el("div", { class: "adm-diff" });
+      keys.forEach(function (k) {
+        var bv = fmtVal(before ? before[k] : ""), av = fmtVal(after[k]);
+        if (bv === av) return;
+        box.append(el("div", { class: "adm-diff-row" },
+          el("span", { class: "adm-diff-k", text: fieldLabel(kind, k) }),
+          el("span", { class: "adm-diff-v" },
+            bv ? el("s", { class: "adm-diff-old", text: bv }) : el("span", { class: "c-hint", text: "пусто" }),
+            el("span", { class: "adm-diff-arr", "aria-hidden": "true", text: "→" }),
+            el("b", { class: "adm-diff-new", text: av || "пусто" }))));
+      });
+      return box.childNodes.length ? box : null;
+    }
     var NUM_FIELDS = [
       { k: "title", label: "Название", req: true },
       { k: "collective", label: "Коллектив" },
@@ -4611,12 +4675,11 @@
       }).then(reload, function (e) { toast(errText(e)); });
     }
     function renderReports() {
-      var wrap = el("section", { class: "adm-card" });
-      wrap.append(el("h2", { class: "adm-h", text: "Жалобы" }),
-        el("p", { class: "c-hint", text: "Приходят с кнопки «⋯» под комментарием. «Скрыть» убирает комментарий с сайта." }));
-      if (A.reportsErr) { wrap.append(el("p", { class: "c-hint", text: "Не удалось прочитать жалобы. Проверьте правила базы." })); return wrap; }
       var live = (A.reports || []).filter(function (r) { return r.status === "new"; });
-      if (!live.length) { wrap.append(el("p", { class: "c-hint", text: "Жалоб нет." })); return wrap; }
+      var f = foldSection("reports", "Жалобы", { open: !!live.length, count: live.length });
+      f.body.append(el("p", { class: "c-hint", text: "Приходят с кнопки «⋯» под комментарием. «Скрыть» убирает комментарий с сайта." }));
+      if (A.reportsErr) { f.body.append(el("p", { class: "c-hint", text: "Не удалось прочитать жалобы. Проверьте правила базы." })); return f.root; }
+      if (!live.length) { f.body.append(el("p", { class: "c-hint", text: "Жалоб нет." })); return f.root; }
       live.forEach(function (r) {
         var c = r.comment;
         var row = el("div", { class: "adm-report" });
@@ -4627,46 +4690,98 @@
         var skip = el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Отклонить" });
         skip.addEventListener("click", function () { skip.disabled = true; resolveReport(r, "rejected", ""); });
         row.append(el("div", { class: "adm-admin-actions" }, hide, skip));
-        wrap.append(row);
+        f.body.append(row);
       });
-      return wrap;
+      return f.root;
     }
     function reload() { return Promise.all([loadMeta(), loadQueue(), loadSubs(), loadReports(), loadAvatarList()]).then(draw); }
 
-    /* Фото пользователей: администратор может убрать неуместное фото.
-       У человека останется подпись с первой буквой имени — страницу это не ломает. */
+    /* Фото пользователей: новые фото приходят со статусом pending и ждут проверки.
+       approved — видно на сайте, rejected — скрыто, у человека растёт счётчик отклонений. */
     function loadAvatarList() {
       A.userPhotos = [];
       A.photosErr = false;
-      return fb.f.getDocs(fb.f.query(fcol("users"), fb.f.limit(200))).then(function (sn) {
+      return fb.f.getDocs(fb.f.query(fcol("users"), fb.f.limit(300))).then(function (sn) {
         sn.forEach(function (d) {
           var x = d.data() || {};
-          if (!x.avatar) return;
-          A.userPhotos.push({ uid: d.id, avatar: x.avatar, name: x.name || "", nick: x.nick || "" });
+          var st = x.avatarStatus || "approved";
+          if (!x.avatar && st === "approved") return;
+          if (st !== "pending" && st !== "rejected" && !x.avatar) return;
+          A.userPhotos.push({
+            uid: d.id, avatar: x.avatar || "", avatarBig: x.avatarBig || "",
+            status: st, rejects: x.avatarRejects || 0,
+            name: x.name || "", nick: x.nick || ""
+          });
         });
-        A.userPhotos.sort(function (a, b) { return String(a.name || a.nick).localeCompare(String(b.name || b.nick), "ru"); });
+        A.userPhotos.sort(function (a, b) {
+          var rank = { pending: 0, rejected: 1, approved: 2 };
+          var dr = (rank[a.status] || 9) - (rank[b.status] || 9);
+          if (dr) return dr;
+          return String(a.name || a.nick).localeCompare(String(b.name || b.nick), "ru");
+        });
       }, function (e) { A.photosErr = true; console.error(e); });
     }
+    function setProfilesAvatar(uid, val) {
+      return fb.f.getDocs(fb.f.query(fcol("profiles"), fb.f.where("uid", "==", uid))).then(function (sn) {
+        if (sn.empty) return;
+        var b = fb.f.writeBatch(fb.db);
+        sn.forEach(function (d) { b.set(fdoc("profiles/" + d.id), { avatar: val }, { merge: true }); });
+        return b.commit();
+      }, function () { });
+    }
+    function approveUserAvatar(u) {
+      return fb.f.updateDoc(fdoc("users/" + u.uid), { avatarStatus: "approved", approveCheckedAt: fb.f.serverTimestamp() })
+        .then(function () { return setProfilesAvatar(u.uid, u.avatarBig || u.avatar); })
+        .then(function () { toast("Фото одобрено — появится на сайте после обновления."); return reload(); },
+          function (e) { toast(errText(e)); });
+    }
+    function rejectUserAvatar(u) {
+      return fb.f.updateDoc(fdoc("users/" + u.uid), {
+        avatarStatus: "rejected",
+        avatarRejects: fb.f.increment(1),
+        rejectCheckedAt: fb.f.serverTimestamp()
+      }).then(function () { return setProfilesAvatar(u.uid, ""); })
+        .then(function () { toast("Фото отклонено. У человека это учтено."); return reload(); },
+          function (e) { toast(errText(e)); });
+    }
     function removeUserAvatar(uid) {
-      return fb.f.updateDoc(fdoc("users/" + uid), { avatar: "", updatedAt: fb.f.serverTimestamp() })
+      return fb.f.updateDoc(fdoc("users/" + uid), { avatar: "", avatarStatus: "", updatedAt: fb.f.serverTimestamp() })
+        .then(function () { return setProfilesAvatar(uid, ""); })
         .then(function () { toast("Фото убрано."); return reload(); },
           function (e) { toast(errText(e)); });
     }
-    function renderAvatars() {
-      var sec = el("section", { class: "adm-card" }, el("h2", { class: "adm-title", text: "Фото пользователей" }));
-      sec.append(el("p", { class: "adm-hint-text", text: "Если фото неуместное — уберите его. У человека останется кружок с первой буквой имени, страница и комментарии продолжат работать." }));
-      if (A.photosErr) { sec.append(el("p", { class: "c-hint", text: "Не удалось прочитать список фото." })); return sec; }
-      if (!A.userPhotos.length) { sec.append(el("p", { class: "c-hint", text: "Фотографий пока нет." })); return sec; }
+    function avatarGroupBox(title, arr, kind) {
+      var box = el("div", { class: "adm-ava-group" });
+      box.append(el("h3", { class: "adm-ava-h", text: title + " · " + arr.length }));
+      if (!arr.length) { box.append(el("p", { class: "c-hint", text: "Пусто." })); return box; }
       var wrap = el("div", { class: "adm-avas" });
-      A.userPhotos.forEach(function (u) {
-        var row = el("div", { class: "adm-ava" },
-          el("img", { class: "adm-ava-img", src: u.avatar, alt: "" }),
+      arr.forEach(function (u) {
+        var acts = el("div", { class: "adm-ava-acts" });
+        if (u.status !== "approved") acts.append(el("button", { type: "button", class: "btn btn-s", text: "Одобрить", onclick: function () { approveUserAvatar(u); } }));
+        if (u.status !== "rejected") acts.append(el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Отклонить", onclick: function () { rejectUserAvatar(u); } }));
+        acts.append(el("button", { type: "button", class: "linkbtn", text: "Убрать", onclick: function () { if (confirm("Убрать фото совсем?")) removeUserAvatar(u.uid); } }));
+        wrap.append(el("div", { class: "adm-ava adm-ava-" + u.status },
+          u.avatar ? el("img", { class: "adm-ava-img", src: u.avatar, alt: "" }) : el("span", { class: "adm-ava-img adm-ava-none", text: "—" }),
           el("span", { class: "adm-ava-nm", text: u.name || u.nick || u.uid }),
-          el("button", { class: "btn btn-s btn-ghost", type: "button", text: "Убрать фото", onclick: function (e) { e.preventDefault(); removeUserAvatar(u.uid); } }));
-        wrap.append(row);
+          el("span", { class: "c-hint", text: u.status === "pending" ? "ждёт проверки" : u.status === "rejected" ? "отклонено" + (u.rejects ? " · всего " + u.rejects : "") : "одобрено" }),
+          acts));
       });
-      sec.append(wrap);
-      return sec;
+      box.append(wrap);
+      return box;
+    }
+    function renderAvatars() {
+      var list = A.userPhotos || [];
+      var pend = list.filter(function (u) { return u.status === "pending"; });
+      var rej = list.filter(function (u) { return u.status === "rejected"; });
+      var appr = list.filter(function (u) { return u.status !== "pending" && u.status !== "rejected"; });
+      var f = foldSection("photos", "Фото пользователей", { open: !!pend.length, count: pend.length ? pend.length + " ждут" : list.length });
+      f.body.append(el("p", { class: "adm-hint-text", text: "Новое фото сначала ждёт проверки: «Одобрить» — появится у комментариев и на странице человека, «Отклонить» — скрыто, человек увидит статус и сможет загрузить другое. Счётчик отклонений копится у человека." }));
+      if (A.photosErr) { f.body.append(el("p", { class: "c-hint", text: "Не удалось прочитать список фото." })); return f.root; }
+      if (!list.length) { f.body.append(el("p", { class: "c-hint", text: "Фотографий пока нет." })); return f.root; }
+      if (pend.length) f.body.append(avatarGroupBox("Ждут проверки", pend, "pending"));
+      if (rej.length) f.body.append(avatarGroupBox("Отклонены", rej, "rejected"));
+      f.body.append(avatarGroupBox("Одобрены", appr, "approved"));
+      return f.root;
     }
 
     function dispatchBuild() {
@@ -4795,16 +4910,17 @@
 
     function renderList() {
       var q = norm(A.q);
-      var list = items().filter(function (it) {
+      var all = items();
+      var list = all.filter(function (it) {
         if (!q) return true;
         return norm([titleOf(it), subOf(it), it.id].join(" ")).indexOf(q) >= 0;
       });
-      var wrap = el("div", { class: "adm-card" });
+      var wrap = el("section", { class: "adm-card adm-list-card" });
       wrap.append(el("div", { class: "adm-bar" },
-        el("span", { class: "adm-count", text: "Найдено: " + list.length }),
-        A.q ? el("button", { type: "button", class: "linkbtn", text: "Сбросить поиск", onclick: function () { A.q = ""; draw(); } }) : null));
+        el("span", { class: "adm-count", text: q ? "Найдено: " + list.length + " из " + all.length : "Всего: " + all.length }),
+        q ? el("button", { type: "button", class: "linkbtn", text: "Сбросить поиск", onclick: function () { A.q = ""; draw(); } }) : null));
       if (!list.length) {
-        wrap.append(el("p", { class: "c-hint", text: "Ничего не найдено. Попробуйте другой запрос." }));
+        wrap.append(el("p", { class: "c-hint", text: q ? "По запросу «" + A.q + "» ничего не найдено. Проверьте раскладку или сбросьте поиск." : "В этом разделе пока пусто." }));
         return wrap;
       }
       var ul = el("ul", { class: "adm-list" });
@@ -4832,67 +4948,79 @@
       var subsNew = (A.subs || []).filter(function (s) { return s.status === "new"; }).length;
       var qNew = (A.queue || []).filter(function (q) { return q.status === "new"; }).length;
       var repNew = (A.reports || []).filter(function (r) { return r.status === "new"; }).length;
-      var ph = (A.userPhotos || []).length;
+      var phNew = (A.userPhotos || []).filter(function (u) { return u.status === "pending"; }).length;
+      var f = foldSection("overview", "Сводка", { open: true });
       function cell(n, t, note) {
         return el("div", { class: "adm-ov-box" }, el("b", { class: "adm-ov-n", text: String(n) }), el("span", { class: "adm-ov-t", text: t }), el("span", { class: "c-hint", text: note || "" }));
       }
-      return el("section", { class: "adm-card" },
-        el("h2", { class: "adm-h2", text: "Сводка" }),
-        el("div", { class: "adm-ov" },
-          cell(subsNew, "новые заявки", "ждут проверки"),
-          cell(qNew, "правки в очереди", "уйдут при сборке"),
-          cell(repNew, "жалобы", "на разбор"),
-          cell(ph, "фото пользователей", "можно убрать")),
-        el("p", { class: "c-hint", text: "Правки и заявки применяются кнопкой «Собрать сайт сейчас»." }));
+      f.body.append(el("div", { class: "adm-ov" },
+        cell(subsNew, "новые заявки", "ждут проверки"),
+        cell(qNew, "правки в очереди", "уйдут при сборке"),
+        cell(repNew, "жалобы", "на разбор"),
+        cell(phNew, "фото на проверке", "оранжевые ниже")));
+      f.body.append(el("p", { class: "c-hint", text: "Правки и заявки применяются кнопкой «Собрать сайт сейчас»." }));
+      return f.root;
     }
 
     function renderQueue() {
-      var wrap = el("section", { class: "adm-card adm-queue" });
-      wrap.append(el("h2", { class: "adm-h2", text: "Очередь правок" }));
+      var f = foldSection("queue", "Очередь правок", { open: true, count: (A.queue || []).length });
       if (A.queueErr) {
-        wrap.append(el("p", { class: "c-hint", text: "Не удалось прочитать очередь. Проверьте права администратора и правила базы." }));
-      } else if (!A.queue.length) {
-        wrap.append(el("p", { class: "c-hint", text: "Правок пока нет. Всё, что вы сохраните выше, появится здесь." }));
-      } else {
-        var ul = el("ul", { class: "adm-queue-list" });
-        A.queue.forEach(function (q) {
-          var what = kindLabel(q.kind) + ": " + (q.targetId || "");
-          var nf = q.fields ? Object.keys(q.fields).length : 0;
-          var queueRight = el("span", { class: "adm-queue-r" }, statusChip(q.status), el("span", { class: "c-hint", text: fmtStamp(q.createdAt) }));
-          if (q.status === "new") {
-            queueRight.append(el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Отменить", onclick: function () {
-              if (!confirm("Отменить эту правку? В таблицу она не попадёт.")) return;
-              fb.f.updateDoc(fdoc("edits/" + q.id), { status: "cancelled", cancelledAt: fb.f.serverTimestamp(), cancelledBy: state.user.uid })
-                .then(function () { toast("Правка отменена."); return reload(); }, function (e) { toast(errText(e)); });
-            } }));
-          }
-          ul.append(el("li", { class: "adm-queue-item" },
-            el("span", { class: "adm-queue-t", text: what }),
-            el("span", { class: "c-hint", text: nf + " пол." + (q.email ? " · " + q.email : "") + (q.error ? " · " + q.error : "") }),
-            queueRight));
-        });
-        wrap.append(ul);
+        f.body.append(el("p", { class: "c-hint", text: "Не удалось прочитать очередь. Проверьте права администратора и правила базы." }));
+        return f.root;
       }
-      return wrap;
+      if (!A.queue.length) {
+        f.body.append(el("p", { class: "c-hint", text: "Правок пока нет. Всё, что вы сохраните выше, появится здесь." }));
+        return f.root;
+      }
+      var ul = el("ul", { class: "adm-queue-list" });
+      A.queue.forEach(function (q) {
+        var item = adminItem(q.kind, q.targetId);
+        var named = item ? (item.title || item.name || "") : "";
+        var nf = q.fields ? Object.keys(q.fields).length : 0;
+        var right = el("span", { class: "adm-queue-r" },
+          statusChip(q.status),
+          el("span", { class: "c-hint", text: fmtStamp(q.createdAt) }));
+        if (q.status === "new") {
+          right.append(el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Отменить", onclick: function () {
+            if (!confirm("Отменить эту правку? В таблицу она не попадёт.")) return;
+            fb.f.updateDoc(fdoc("edits/" + q.id), { status: "cancelled", cancelledAt: fb.f.serverTimestamp(), cancelledBy: state.user.uid })
+              .then(function () { toast("Правка отменена."); return reload(); }, function (e) { toast(errText(e)); });
+          } }));
+        }
+        var before = {};
+        if (item) Object.keys(q.fields || {}).forEach(function (k) { before[k] = item[k]; });
+        ul.append(el("li", { class: "adm-queue-item" },
+          el("div", { class: "adm-q-head" },
+            el("span", { class: "adm-queue-t", text: kindLabel(q.kind) + (named ? ": " + named : "") }),
+            el("span", { class: "c-hint adm-q-id", text: q.targetId || "" })),
+          diffBlock(q.kind, before, q.fields),
+          el("div", { class: "adm-q-foot" },
+            el("span", { class: "c-hint", text: nf + " пол." + (q.error ? " · ошибка: " + q.error : "") }),
+            right)));
+      });
+      f.body.append(ul);
+      f.body.append(el("p", { class: "c-hint", text: "Сверху — что было в каталоге, снизу строки — какой станет запись после сборки." }));
+      return f.root;
     }
 
     function renderHistory() {
-      var wrap = el("section", { class: "adm-card adm-hist" });
-      wrap.append(el("h2", { class: "adm-h2", text: "История правок" }));
+      var done = (A.queue || []).filter(function (q) { return q.status === "applied"; });
+      var f = foldSection("history", "История правок", { open: false, count: done.length });
       if (A.queueErr) {
-        wrap.append(el("p", { class: "c-hint", text: "Не удалось прочитать историю. Проверьте права администратора." }));
-        return wrap;
+        f.body.append(el("p", { class: "c-hint", text: "Не удалось прочитать историю. Проверьте права администратора." }));
+        return f.root;
       }
-      var done = A.queue.filter(function (q) { return q.status === "applied"; });
       if (!done.length) {
-        wrap.append(el("p", { class: "c-hint", text: "Применённых правок пока нет. После первой сборки здесь появится история с откатом." }));
-        return wrap;
+        f.body.append(el("p", { class: "c-hint", text: "Применённых правок пока нет. После первой сборки здесь появится история с откатом." }));
+        return f.root;
       }
       var ul = el("ul", { class: "adm-queue-list" });
       done.forEach(function (q) {
-        var what = kindLabel(q.kind) + ": " + (q.targetId || "");
-        var prev = q.prev || {};
-        var keys = Object.keys(prev);
+        var item = adminItem(q.kind, q.targetId);
+        var named = item ? (item.title || item.name || "") : "";
+        var prev = q.prev || {}, keys = Object.keys(prev);
+        var after = {};
+        if (item) keys.forEach(function (k) { after[k] = item[k]; });
         var right = el("span", { class: "adm-queue-r" },
           statusChip("applied"),
           el("span", { class: "c-hint", text: fmtStamp(q.appliedAt || q.createdAt) }));
@@ -4915,28 +5043,27 @@
         } else {
           right.append(el("span", { class: "c-hint", text: "без сохранённых значений" }));
         }
-        var diff = keys.length
-          ? el("span", { class: "c-hint adm-hist-diff", text: keys.map(function (k) {
-              return k + ": было «" + String(prev[k]).slice(0, 60) + "»";
-            }).join(" · ") })
-          : null;
         ul.append(el("li", { class: "adm-queue-item" },
-          el("span", { class: "adm-queue-t", text: what }), diff, right));
+          el("div", { class: "adm-q-head" },
+            el("span", { class: "adm-queue-t", text: kindLabel(q.kind) + (named ? ": " + named : "") }),
+            el("span", { class: "c-hint adm-q-id", text: q.targetId || "" })),
+          diffBlock(q.kind, Object.keys(after).length ? after : null, prev),
+          el("div", { class: "adm-q-foot" }, el("span", { class: "c-hint", text: "сейчас → было" }), right)));
       });
-      wrap.append(ul);
-      return wrap;
+      f.body.append(ul);
+      return f.root;
     }
 
     function renderSubs() {
-      var wrap = el("section", { class: "adm-card adm-subs" });
-      wrap.append(el("h2", { class: "adm-h2", text: "Заявки с сайта" }));
+      var newN = (A.subs || []).filter(function (x) { return x.status === "new"; }).length;
+      var f = foldSection("subs", "Заявки с сайта", { open: !!newN, count: (A.subs || []).length });
       if (A.subsErr) {
-        wrap.append(el("p", { class: "c-hint", text: "Не удалось прочитать заявки. Проверьте права администратора и правила базы." }));
-        return wrap;
+        f.body.append(el("p", { class: "c-hint", text: "Не удалось прочитать заявки. Проверьте права администратора и правила базы." }));
+        return f.root;
       }
       if (!A.subs.length) {
-        wrap.append(el("p", { class: "c-hint", text: "Заявок пока нет. Всё, что пришлют через страницу «Дополнить номер», появится здесь." }));
-        return wrap;
+        f.body.append(el("p", { class: "c-hint", text: "Заявок пока нет. Всё, что пришлют через страницу «Дополнить номер», появится здесь." }));
+        return f.root;
       }
       var ul = el("ul", { class: "adm-queue-list" });
       var search = el("input", { class: "c-input adm-subs-search", type: "search", placeholder: "Поиск: номер, концерт, автор, почта", "aria-label": "Поиск по заявкам" });
@@ -4948,7 +5075,7 @@
       });
       A.subs.forEach(function (s) {
         var flds = s.fields || {}, keys = Object.keys(flds);
-        var det = keys.map(function (k) { return k + ": " + String(flds[k]).slice(0, 60); }).join("; ");
+        var det = keys.map(function (k) { return fieldLabel(s.kind, k) + ": " + String(flds[k]).slice(0, 80); }).join("; ");
         var right = el("span", { class: "adm-queue-r" });
         if (s.status === "new") {
           right.append(
@@ -4960,18 +5087,19 @@
         right.append(el("span", { class: "c-hint", text: fmtStamp(s.createdAt) }));
         var title = s.number || s.targetId || "";
         if (!title || title === "new") {
-          var fl = s.fields || {};
-          title = fl.title || fl.name || fl.direction || "заявка";
+          title = flds.title || flds.name || flds.direction || "заявка";
         }
         ul.append(el("li", { class: "adm-queue-item", "data-s": norm([kindLabel(s.kind), title, s.concert, s.authorName, s.authorEmail, det].filter(Boolean).join(" ")) },
-          el("span", { class: "adm-queue-t", text: kindLabel(s.kind) + ": " + title }),
-          el("span", { class: "c-hint", text: [s.concert, s.authorName, s.authorEmail, keys.length + " пол."].filter(Boolean).join(" · ") }),
+          el("div", { class: "adm-q-head" },
+            el("span", { class: "adm-queue-t", text: kindLabel(s.kind) + ": " + title }),
+            el("span", { class: "c-hint", text: fmtStamp(s.createdAt) })),
+          el("span", { class: "c-hint", text: [s.concert, s.authorName, s.authorEmail].filter(Boolean).join(" · ") + (keys.length ? " · " + keys.length + " пол." : "") }),
           det ? el("span", { class: "c-hint adm-sub-det", text: det }) : null,
           right));
       });
-      wrap.append(search);
-      wrap.append(ul);
-      return wrap;
+      f.body.append(search);
+      f.body.append(ul);
+      return f.root;
     }
 
     function decide(s, status) {
@@ -4996,23 +5124,20 @@
     }
 
     function renderSync() {
-      var wrap = el("section", { class: "adm-card adm-sync" });
-      wrap.append(el("h2", { class: "adm-h2", text: "Сборка сайта" }));
+      var f = foldSection("sync", "Сборка сайта", { open: false });
       var pat = (A.meta && A.meta.ghPat) || "";
       var msg = el("span", { class: "adm-msg", role: "status" });
       var inp = el("input", { class: "adm-in", type: "password", placeholder: pat ? "токен сохранён — вставьте новый, чтобы заменить" : "github_pat_…", autocomplete: "off" });
-      wrap.append(
+      f.body.append(
         el("p", { class: "adm-hint-text", text: "Чтобы правка была на сайте через минуту, сайту нужен токен GitHub (право Actions: write). Вставьте его один раз — он хранится в базе и виден только администраторам. Без токена правки тоже применяются, но сборка ждёт ближайшего запуска по расписанию (до 10 минут)." }),
         el("div", { class: "adm-row" }, inp,
           el("button", { type: "button", class: "btn adm-save", text: "Сохранить токен", onclick: function () {
             var v = inp.value.trim();
-            A.busy = true;
-            fb.f.setDoc(fdoc("meta/sync"), { ghPat: v, ghPatUpdated: fb.f.serverTimestamp(), by: state.user.email || state.user.uid }, { merge: true }).then(function () {
-              A.busy = false;
+            fb.f.setDoc(fdoc("meta/sync"), { ghPat: v, ghPatUpdated: fb.f.serverTimestamp(), by: state.user.uid }, { merge: true }).then(function () {
               if (A.meta) A.meta.ghPat = v;
               msg.textContent = v ? "Токен сохранён." : "Токен удалён.";
               toast(v ? "Токен сохранён" : "Токен удалён");
-            }, function (e) { A.busy = false; msg.textContent = isDenied(e) ? "Нет прав на это действие." : errText(e); });
+            }, function (e) { msg.textContent = isDenied(e) ? "Нет прав на это действие." : errText(e); });
           } }),
           el("button", { type: "button", class: "btn btn-ghost", text: "Собрать сайт сейчас", onclick: function () {
             msg.textContent = "Запускаем сборку…";
@@ -5024,7 +5149,7 @@
           } })),
         msg,
         el("p", { class: "adm-hint-text", text: "Где взять токен: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → новый токен с доступом к репозиторию socgum-catalog и правом Actions: Read and write." }));
-      return wrap;
+      return f.root;
     }
 
     function draw() {
