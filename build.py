@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import openpyxl
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "site"
@@ -807,7 +807,8 @@ def build_model(wb, report):
         year = int(r["year"]) if re.fullmatch(r"\d{4}", r.get("year") or "") else (date.year if date else 0)
         cover_url = r.get("cover", "") if re.match(r"^https?://\S+$", r.get("cover", "") or "") else ""
         concerts[norm(name)] = {
-            "name": name, "slug": c_slug[r["_row"]], "date": date, "video": video, "links": links, "row": r["_row"],
+            "name": name, "slug": c_slug[r["_row"]], "date": date, "video": video,
+            "video_url": video_raw if "://" in str(video_raw) else "", "links": links, "row": r["_row"],
             "about": r.get("about", ""), "numbers": [], "season": season, "season_start": season_start,
             "year": year, "topic": r.get("topic", ""), "cover_url": cover_url,
             "ctype": concert_type(r.get("ctype"), name, r.get("topic", "")),
@@ -1132,7 +1133,83 @@ def placeholder(seed):
     return Image.alpha_composite(Image.alpha_composite(base, glow), floor).convert("RGB")
 
 
-def process_cover(img, outdir):
+# ---------------------------------------------------------------- OG-картинки
+OG_W, OG_H = 1200, 630
+OG_FONTS = [
+    ROOT / "assets" / "fonts" / "og-title.ttf",
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+    Path("C:/Windows/Fonts/arialbd.ttf"),
+    Path("C:/Windows/Fonts/arial.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+]
+
+
+def og_font(size):
+    """Системный шрифт с кириллицей. None — если не нашли (тогда текста не будет)."""
+    for path in OG_FONTS:
+        try:
+            if path.exists():
+                return ImageFont.truetype(str(path), size)
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def og_wrap(draw, text, font, maxw):
+    words = str(text or "").split()
+    lines, cur = [], ""
+    for w in words:
+        probe = (cur + " " + w).strip()
+        if draw.textlength(probe, font=font) <= maxw or not cur:
+            cur = probe
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def og_compose(img, outdir, title, kicker="", sub="", dim=0.52):
+    """1200×630: затемнённый кадр + бренд, концерт, крупное название, подпись."""
+    outdir.mkdir(parents=True, exist_ok=True)
+    _fit = ImageOps.fit(img, (OG_W, OG_H + 6), Image.LANCZOS, centering=(0.5, 0.35))
+    og = _fit.crop((0, 3, OG_W, OG_H + 3)).convert("RGB")
+    og = Image.blend(og, Image.new("RGB", og.size, (8, 4, 1)), dim)
+    overlay = Image.new("RGBA", og.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    for x in range(OG_W):
+        a = int(238 * max(0.0, 1 - x / (OG_W * 0.86)) ** 1.45)
+        if a:
+            od.line([(x, 0), (x, OG_H)], fill=(6, 3, 1, a))
+    for y in range(int(OG_H * 0.38), OG_H):
+        a = int(205 * max(0.0, (y - OG_H * 0.38) / (OG_H * 0.62)) ** 1.45)
+        if a:
+            od.line([(0, y), (OG_W, y)], fill=(6, 3, 1, a))
+    og = Image.alpha_composite(og.convert("RGBA"), overlay).convert("RGB")
+    d = ImageDraw.Draw(og)
+    f_brand, f_kick, f_title, f_sub = og_font(21), og_font(20), og_font(60), og_font(21)
+    if f_brand:
+        d.text((64, 42), "НОМЕРА  СОЦГУМА", font=f_brand, fill=(255, 139, 54))
+        if kicker and f_kick:
+            d.text((64, 78), str(kicker)[:90], font=f_kick, fill=(216, 194, 174))
+        lines = og_wrap(d, title, f_title, 780)[:3] if f_title else []
+        if lines:
+            lh = 68
+            total = len(lines) * lh
+            top = OG_H - 92 - total
+            d.rectangle([64, top - 10, 71, top + total - 22], fill=(255, 139, 54))
+            y = top
+            for line in lines:
+                d.text((92, y), line, font=f_title, fill=(255, 247, 242))
+                y += lh
+        if sub and f_sub:
+            d.text((64, OG_H - 52), str(sub)[:120], font=f_sub, fill=(182, 164, 148))
+    og.save(outdir / "og.jpg", "JPEG", quality=86, optimize=True, progressive=True)
+
+
+def process_cover(img, outdir, meta=None):
     outdir.mkdir(parents=True, exist_ok=True)
     img = ImageOps.exif_transpose(img).convert("RGB")
     card = ImageOps.fit(img, (640, 480), Image.LANCZOS, centering=(0.5, 0.35))
@@ -1141,8 +1218,12 @@ def process_cover(img, outdir):
     if cover.width > 1280:
         cover = cover.resize((1280, round(cover.height * 1280 / cover.width)), Image.LANCZOS)
     cover.save(outdir / "cover.webp", "WEBP", quality=82, method=4)
-    og = ImageOps.fit(img, (1200, 630), Image.LANCZOS, centering=(0.5, 0.35))
-    og.save(outdir / "og.jpg", "JPEG", quality=85, optimize=True, progressive=True)
+    if meta:
+        og_compose(img, outdir, meta.get("title", ""), meta.get("kicker", ""), meta.get("sub", ""))
+    else:
+        _fit = ImageOps.fit(img, (OG_W, OG_H + 6), Image.LANCZOS, centering=(0.5, 0.35))
+        og = _fit.crop((0, 3, OG_W, OG_H + 3))
+        og.save(outdir / "og.jpg", "JPEG", quality=85, optimize=True, progressive=True)
     return cover.size
 
 
@@ -1183,19 +1264,26 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
             break
 
     # обложки
+    def cover_meta(n):
+        kicker = n["concert"]["name"] if n.get("concert") else ""
+        if n["concert"].get("date"):
+            kicker += " · " + ru_date(n["concert"]["date"])
+        sub = " · ".join(x for x in (n.get("collective") or "", n["direction"]["name"] if n.get("direction") else "") if x)
+        return {"title": n["title"], "kicker": kicker, "sub": sub}
+
     for n in numbers.values():
         src = find_cover(n, report)
         if src:
             try:
                 with Image.open(src) as im:
                     im.load()
-                    size = process_cover(im, TMP / "img" / n["id"])
+                    size = process_cover(im, TMP / "img" / n["id"], cover_meta(n))
                 n["has_cover"] = True
             except Exception as e:  # noqa: BLE001
                 report.error("Номера", n["row"], f"Не удалось открыть обложку «{src.name}»: {e}")
                 continue
         else:
-            size = process_cover(placeholder(n["id"]), TMP / "img" / n["id"])
+            size = process_cover(placeholder(n["id"]), TMP / "img" / n["id"], cover_meta(n))
             n["has_cover"] = False
             if re.match(r"https?://", n["cover_name"] or "", re.I):
                 pass  # причина уже в предупреждении о скачивании
@@ -1265,6 +1353,7 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
         n["stat_rating"] = float(s.get("r") or 0)
         n["stat_rating_s"] = ("%.1f" % n["stat_rating"]).replace(".", ",") if n["stat_rating"] else ""
         n["stat_rating_avg"] = ("%.1f" % (n["stat_rating"] * 5 / 26)).replace(".", ",") if n["stat_rating"] else ""
+        n["rating_5"] = round(n["stat_rating"] * 5 / 26, 1) if n["stat_rating"] else None
 
     _hero = next((x for x in all_numbers if x.get("has_cover")), all_numbers[0] if all_numbers else None)
     write(TMP / "index.html", env.get_template("index.html").render(
@@ -1290,6 +1379,48 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
             and n["has_cover"]
             and (n["offstage"] or (n.get("start") is not None and n.get("end") is not None))
         )
+        _own_video = n.get("video") or ""
+        _concert_video_url = (n.get("concert") or {}).get("video_url") or ""
+        _raw_video = _own_video or _concert_video_url
+        _vo = parse_video(_own_video) or parse_video(_concert_video_url) or None
+        ld = {
+            "@context": "https://schema.org",
+            "@type": "VideoObject" if _vo else "CreativeWork",
+            "name": n["title"],
+            "inLanguage": "ru",
+        }
+        _url = f"{site_url}/n/{n['id']}/" if site_url else ""
+        if _url:
+            ld["url"] = _url
+            ld["mainEntityOfPage"] = _url
+        ld["description"] = desc
+        if site_url:
+            ld["image"] = [f"{site_url}/img/{n['id']}/og.jpg"]
+            ld["thumbnailUrl"] = f"{site_url}/img/{n['id']}/og.jpg"
+        if n.get("collective"):
+            ld["creator"] = {"@type": "PerformingGroup", "name": n["collective"]}
+        _people = [p["name"] for p in n["people"]["choreographers"] + n["people"]["performers"]]
+        if _people:
+            ld["contributor"] = [{"@type": "Person", "name": x} for x in _people]
+        if n.get("direction"):
+            ld["genre"] = n["direction"]["name"]
+        if n["rating_5"] and n["stat_votes"]:
+            ld["aggregateRating"] = {"@type": "AggregateRating", "ratingValue": n["rating_5"],
+                                     "bestRating": 5, "worstRating": 1, "ratingCount": n["stat_votes"]}
+        if n.get("concert"):
+            ld["isPartOf"] = {"@type": "Event", "name": n["concert"]["name"]}
+            if n["concert"].get("date"):
+                ld["datePublished"] = n["concert"]["date"].isoformat()
+        if _vo:
+            ld["contentUrl"] = _raw_video
+            ld["embedUrl"] = "https://%s/video_ext.php?oid=%s&id=%s%s" % (
+                _vo.get("host") or "vk.com", _vo.get("oid"), _vo.get("id"),
+                ("&hash=" + _vo["hash"]) if _vo.get("hash") else "")
+            ld["uploadDate"] = (n["concert"].get("date").isoformat()
+                                if (n.get("concert") or {}).get("date") else today)
+            if n.get("start") is not None and n.get("end") is not None:
+                ld["duration"] = "PT%dS" % max(1, n["end"] - n["start"])
+        n["ld"] = ld
         write(TMP / "n" / n["id"] / "index.html", env.get_template("number.html").render(
             root="../../", n=n, page_title=f"{n['title']}: {cfg['site_title']}",
             canonical=f"{site_url}/n/{n['id']}/" if site_url else "",
@@ -1300,13 +1431,19 @@ def build_site(concerts, directions, numbers, people, report, demo, source, admi
                       "w": x["why"]} for x in n.get("similar", [])], **ctx_common))
 
     for p in people.values():
-        _cover_num = next((x["number"] for x in p.get("numbers", []) if x["number"].get("has_cover")), None)
         _bio = (p.get("bio") or "").strip()
         _desc = _bio if _bio else f"Номера и концерты с участием: {p['name']}"
+        _roles = []
+        for item in p.get("numbers", []):
+            for r in item.get("roles") or []:
+                if r not in _roles:
+                    _roles.append(r)
+        og_compose(placeholder("person-" + p["slug"]), TMP / "img" / "people" / p["slug"], p["name"],
+                   "Номера СоцГума · страница человека", " · ".join(_roles[:3]), dim=0.2)
         write(TMP / "p" / p["slug"] / "index.html", env.get_template("person.html").render(
             root="../../", p=p, page_title=f"{p['name']}: {cfg['site_title']}",
             canonical=f"{site_url}/p/{p['slug']}/" if site_url else "",
-            og_image=f"{site_url}/img/{_cover_num['id']}/og.jpg" if (site_url and _cover_num) else "",
+            og_image=f"{site_url}/img/people/{p['slug']}/og.jpg" if site_url else "",
             description=_desc, **ctx_common))
 
     if firebase:

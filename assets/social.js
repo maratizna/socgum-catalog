@@ -4569,7 +4569,7 @@
     }
     function loadQueue() {
       A.queueErr = false;
-      return fb.f.getDocs(fb.f.query(fcol("edits"), fb.f.orderBy("createdAt", "desc"), fb.f.limit(8))).then(function (sn) {
+      return fb.f.getDocs(fb.f.query(fcol("edits"), fb.f.orderBy("createdAt", "desc"), fb.f.limit(20))).then(function (sn) {
         A.queue = [];
         sn.forEach(function (d) { var v = d.data(); v.id = d.id; A.queue.push(v); });
       }, function (e) { A.queueErr = true; console.error(e); });
@@ -4876,6 +4876,57 @@
       return wrap;
     }
 
+    function renderHistory() {
+      var wrap = el("section", { class: "adm-card adm-hist" });
+      wrap.append(el("h2", { class: "adm-h2", text: "История правок" }));
+      if (A.queueErr) {
+        wrap.append(el("p", { class: "c-hint", text: "Не удалось прочитать историю. Проверьте права администратора." }));
+        return wrap;
+      }
+      var done = A.queue.filter(function (q) { return q.status === "applied"; });
+      if (!done.length) {
+        wrap.append(el("p", { class: "c-hint", text: "Применённых правок пока нет. После первой сборки здесь появится история с откатом." }));
+        return wrap;
+      }
+      var ul = el("ul", { class: "adm-queue-list" });
+      done.forEach(function (q) {
+        var what = kindLabel(q.kind) + ": " + (q.targetId || "");
+        var prev = q.prev || {};
+        var keys = Object.keys(prev);
+        var right = el("span", { class: "adm-queue-r" },
+          statusChip("applied"),
+          el("span", { class: "c-hint", text: fmtStamp(q.appliedAt || q.createdAt) }));
+        if (keys.length) {
+          right.append(el("button", { type: "button", class: "btn btn-s btn-ghost", text: "Откатить", onclick: function () {
+            if (!confirm("Вернуть прежние значения? Изменение уйдёт в таблицу после сборки.")) return;
+            var back = {};
+            keys.forEach(function (k) { back[k] = prev[k]; });
+            fb.f.addDoc(fcol("edits"), {
+              kind: q.kind, targetId: q.targetId, fields: back,
+              uid: state.user.uid, email: state.user.email || "",
+              createdAt: fb.f.serverTimestamp(), status: "new",
+              reverts: q.id, label: "Откат правки"
+            }).then(function () {
+              toast("Откат отправлен. Сайт обновится после сборки.");
+              dispatchBuild();
+              return reload();
+            }, function (e) { toast(errText(e)); });
+          } }));
+        } else {
+          right.append(el("span", { class: "c-hint", text: "без сохранённых значений" }));
+        }
+        var diff = keys.length
+          ? el("span", { class: "c-hint adm-hist-diff", text: keys.map(function (k) {
+              return k + ": было «" + String(prev[k]).slice(0, 60) + "»";
+            }).join(" · ") })
+          : null;
+        ul.append(el("li", { class: "adm-queue-item" },
+          el("span", { class: "adm-queue-t", text: what }), diff, right));
+      });
+      wrap.append(ul);
+      return wrap;
+    }
+
     function renderSubs() {
       var wrap = el("section", { class: "adm-card adm-subs" });
       wrap.append(el("h2", { class: "adm-h2", text: "Заявки с сайта" }));
@@ -5014,7 +5065,7 @@
       head.append(tabs, search);
       box.append(head);
       if (A.cur) box.append(renderForm()); else box.append(renderList());
-      box.append(renderOverview(), renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderSync());
+      box.append(renderOverview(), renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderHistory(), renderSync());
     }
 
     views.push(draw);

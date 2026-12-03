@@ -300,6 +300,15 @@ def mark(project, token, coll, doc_id, status, error=None):
     api(url, token, "PATCH", {"fields": fields})
 
 
+def store_prev(project, token, doc_id, prev):
+    """Сохраняет прежние значения полей в документ правки — для отката."""
+    if not prev:
+        return
+    fields = {"prev": {"mapValue": {"fields": {k: {"stringValue": str(v)[:1800]} for k, v in prev.items()}}}}
+    url = f"{FS}/projects/{project}/databases/(default)/documents/edits/{doc_id}?updateMask.fieldPaths=prev"
+    api(url, token, "PATCH", {"fields": fields}, quiet=True)
+
+
 # ---------------------------------------------------------------- Sheets
 def sheet_values(sheet_id, name, token):
     rng = urllib.parse.quote(f"'{name}'", safe="")
@@ -319,36 +328,37 @@ def col_letter(i):
 def write_row_fields(sheet_id, token, kind, target, fields, cache):
     """Пишет значения полей в строку листа по ID.
 
-    Возвращает (текст ошибки или None, список записанных полей).
+    Возвращает (текст ошибки или None, список записанных полей, прежние значения).
     """
     spec = COLS.get(kind)
     if not spec:
-        return "неизвестный тип правки «%s»" % kind, []
+        return "неизвестный тип правки «%s»" % kind, [], {}
     target = str(target or "").strip()
     if not target:
-        return "не указан ID строки", []
+        return "не указан ID строки", [], {}
     fields = fields or {}
     if not fields:
-        return "нечего записывать: пустой набор полей", []
+        return "нечего записывать: пустой набор полей", [], {}
     sheet = spec["sheet"]
     if sheet not in cache:
         cache[sheet] = sheet_values(sheet_id, sheet, token)
     rows = cache[sheet]
     if not rows:
-        return f"лист «{sheet}» пустой", []
+        return f"лист «{sheet}» пустой", [], {}
     head = [norm(h) for h in rows[0]]
     id_col = next((head.index(norm(h)) for h in spec["id"] if norm(h) in head), None)
     if id_col is None:
-        return f"в листе «{sheet}» не нашлась колонка ID", []
+        return f"в листе «{sheet}» не нашлась колонка ID", [], {}
     row_i = None
     for i, r in enumerate(rows[1:], start=2):
         if len(r) > id_col and str(r[id_col]).strip() == target:
             row_i = i
             break
     if row_i is None:
-        return f"в таблице нет строки с ID «{target}» — возможно, её переименовали", []
+        return f"в таблице нет строки с ID «{target}» — возможно, её переименовали", [], {}
 
-    updates, used = [], []
+    updates, used, prev = [], [], {}
+    old_row = rows[row_i - 1] if row_i - 1 < len(rows) else []
     for key, value in fields.items():
         names = spec["fields"].get(key)
         if not names:
@@ -359,13 +369,14 @@ def write_row_fields(sheet_id, token, kind, target, fields, cache):
         rng = f"'{sheet}'!{col_letter(idx)}{row_i}"
         updates.append({"range": rng, "values": [[str(value)]]})
         used.append(key)
+        prev[key] = str(old_row[idx]) if idx < len(old_row) else ""
     if not updates:
-        return "ни одна колонка не нашлась в таблице (изменились заголовки?)", []
+        return "ни одна колонка не нашлась в таблице (изменились заголовки?)", [], {}
 
     api(f"{SH}/{sheet_id}/values:batchUpdate", token, "POST",
         {"valueInputOption": "RAW", "data": updates})
     cache.pop(sheet, None)  # следующая правка того же листа прочитает свежие данные
-    return None, used
+    return None, used, prev
 
 
 def journal_row(sheet_id, token, row):
@@ -522,12 +533,12 @@ def journal_sub(sheet_id, token, sub, used, new_id=""):
 
 
 def apply_edit(sheet_id, token, edit, cache):
-    err, used = write_row_fields(sheet_id, token, edit.get("kind"),
-                                 edit.get("targetId") or "", edit.get("fields") or {}, cache)
+    err, used, prev = write_row_fields(sheet_id, token, edit.get("kind"),
+                                       edit.get("targetId") or "", edit.get("fields") or {}, cache)
     if err:
-        return err
+        return err, None
     journal(sheet_id, token, edit, used)
-    return None
+    return None, prev
 
 
 def apply_submission(sheet_id, token, sub, cache):
@@ -601,7 +612,7 @@ def apply_submission(sheet_id, token, sub, cache):
             cid = concert_id_by_name(sheet_id, token, sub.get("concert") or "", cache)
             if not cid:
                 return f"не нашёл концерт «{sub.get('concert')}» в таблице"
-            err, _ = write_row_fields(sheet_id, token, "concert", cid, {"video2": v2}, cache)
+            err, _used, _prev = write_row_fields(sheet_id, token, "concert", cid, {"video2": v2}, cache)
             if err:
                 return err
             used.append("вторая запись концерта")
@@ -620,8 +631,8 @@ def apply_submission(sheet_id, token, sub, cache):
         journal_sub(sheet_id, token, sub, used)
         return None
 
-    err, used = write_row_fields(sheet_id, token, "number",
-                                 sub.get("targetId") or "", fields, cache)
+    err, used, _prev = write_row_fields(sheet_id, token, "number",
+                                      sub.get("targetId") or "", fields, cache)
     if err:
         return err
     journal_sub(sheet_id, token, sub, used)
@@ -647,7 +658,7 @@ def main():
     log(f"Правок в очереди: {len(items)}")
     for doc_id, edit in items:
         try:
-            err = apply_edit(sheet_id, token, edit, cache)
+            err, prev = apply_edit(sheet_id, token, edit, cache)
         except Exception as e:  # noqa: BLE001
             err = f"{type(e).__name__}: {e}"
         if err:
@@ -660,6 +671,10 @@ def main():
         else:
             done += 1
             log(f"  правка {doc_id}: применено ({edit.get('kind')} {edit.get('targetId')})")
+            try:
+                store_prev(project, token, doc_id, prev)
+            except Exception:  # noqa: BLE001
+                pass
             mark(project, token, "edits", doc_id, "applied")
 
     sub_done = sub_failed = 0

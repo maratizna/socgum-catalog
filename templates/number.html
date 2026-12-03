@@ -2,9 +2,7 @@
 {% from "_dicon.html" import dicon with context %}
 {% block body_class %}page-number{% endblock %}
 {% block head_extra %}
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"CreativeWork","name":{{ n.title|tojson }},"inLanguage":"ru"{% if canonical %},"url":{{ canonical|tojson }}{% endif %}{% if og_image %},"image":{{ og_image|tojson }}{% endif %}{% if n.collective %},"creator":{"@type":"PerformingGroup","name":{{ n.collective|tojson }}}{% endif %}{% if description %},"description":{{ description|striptags|tojson }}{% endif %}}
-</script>
+<script type="application/ld+json">{{ n.ld|tojson }}</script>
 {% endblock %}
 {% block main %}
 {% set own_video = n.video_obj is not none %}
