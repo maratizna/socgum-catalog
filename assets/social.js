@@ -360,9 +360,21 @@
           }
         }));
       });
-      var search = el("input", { class: "adm-in adm-search", type: "search", placeholder: "Поиск по названию или ID" });
+      var search = el("input", { class: "adm-in adm-search", type: "search", name: "catalog-search", placeholder: "Поиск по названию или ID", autocomplete: "off", autocorrect: "off", autocapitalize: "off", spellcheck: "false", "data-1p-ignore": "1", "data-lpignore": "true", "aria-label": "Поиск по каталогу" });
       search.value = A.q;
+      /* браузер (особенно с менеджером паролей) иногда сам подставляет почту в поиск —
+         вычищаем подстановку, чтобы поле не расходилось с состоянием. */
+      function scrubAutofill() {
+        if (!A.q && search.value) { search.value = ""; }
+      }
+      var born = Date.now(), typed = false;
+      setTimeout(scrubAutofill, 0);
+      setTimeout(scrubAutofill, 400);
+      search.addEventListener("focus", scrubAutofill);
+      search.addEventListener("keydown", function () { typed = true; });
+      search.addEventListener("paste", function () { typed = true; });
       search.addEventListener("input", function () {
+        if (!typed && Date.now() - born < 800) { search.value = A.q || ""; return; }
         A.q = search.value;
         if (A.cur || !A.listHost) return;
         clear(A.listHost);
@@ -5127,7 +5139,7 @@
       var f = foldSection("sync", "Сборка сайта", { open: false });
       var pat = (A.meta && A.meta.ghPat) || "";
       var msg = el("span", { class: "adm-msg", role: "status" });
-      var inp = el("input", { class: "adm-in", type: "password", placeholder: pat ? "токен сохранён — вставьте новый, чтобы заменить" : "github_pat_…", autocomplete: "off" });
+      var inp = el("input", { class: "adm-in adm-secret", type: "text", name: "gh-token", placeholder: pat ? "токен сохранён — вставьте новый, чтобы заменить" : "github_pat_…", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "data-1p-ignore": "1", "data-lpignore": "true" });
       f.body.append(
         el("p", { class: "adm-hint-text", text: "Чтобы правка была на сайте через минуту, сайту нужен токен GitHub (право Actions: write). Вставьте его один раз — он хранится в базе и виден только администраторам. Без токена правки тоже применяются, но сборка ждёт ближайшего запуска по расписанию (до 10 минут)." }),
         el("div", { class: "adm-row" }, inp,

@@ -1628,3 +1628,6 @@ body.has-cookie-bar .slow-note{bottom:104px}
 .adm-ava-pending{border-color:#ff8b36;box-shadow:0 0 0 1px rgba(255,139,54,.35) inset}
 .adm-ava-rejected{opacity:.55}
 .adm-ava-none{display:grid;place-items:center;color:#6f6055;font-size:18px}
+
+/* поле токена: скрываем символы без type=password, чтобы браузер не лез с автозаполнением в поиск */
+.adm-secret{-webkit-text-security:disc;text-security:disc;letter-spacing:.04em}
