@@ -7,6 +7,9 @@
 
   var GEO_URL = "https://ipwho.is/";
   var shown = false, dismissed = false, escalated = false, geo = undefined, bar = null;
+  var appDone = false;
+  // страница, которая считается загруженной только когда приложение отрисовало первый экран
+  var needApp = /(^|\s)page-admin(\s|$)/.test((document.body && document.body.className) || "");
   var texts = {
     ru: "Похоже, вы из России. Если страница грузится долго, попробуйте включить VPN или переключиться на другую сеть.",
     nonru: "Если вы не из России, попробуйте включить VPN или перезагрузить страницу.",
@@ -81,6 +84,11 @@
     bar.querySelector(".slow-text").textContent = text();
   }
 
+  function done() {
+    appDone = true;
+    if (bar) { bar.remove(); bar = null; }
+  }
+
   function close() {
     dismissed = true;
     try { sessionStorage.setItem(DISMISS, "1"); } catch (e) { }
@@ -89,7 +97,8 @@
   }
 
   function show() {
-    if (shown || dismissed || document.readyState === "complete") return;
+    if (shown || dismissed || appDone) return;
+    if (!needApp && document.readyState === "complete") return;
     shown = true;
     if (geo === undefined) loadGeo();
     var reload = el("button", { class: "btn btn-s btn-ghost", type: "button", text: "Перезагрузить", onclick: function () { location.reload(); } });
@@ -102,7 +111,7 @@
     setTimeout(paint, 60);
   }
 
-  window.SGSlow = { show: show, text: text };
+  window.SGSlow = { show: show, text: text, done: done };
 
   document.addEventListener("DOMContentLoaded", function () {
     setTimeout(show, 15000);
@@ -112,7 +121,7 @@
     }, 50000);
     window.addEventListener("load", function () {
       if (!shown) return;
-      setTimeout(function () { if (bar) close(); }, 2500);
+      setTimeout(function () { if (!needApp || appDone) close(); }, 2500);
     }, { once: true });
   });
 })();

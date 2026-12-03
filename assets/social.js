@@ -5029,6 +5029,7 @@
 
     function draw() {
       clear(box);
+      if (window.SGSlow && window.SGSlow.done && state.ready) window.SGSlow.done();
       if (!state.ready) { box.append(loadingState("Проверяем вход…")); return; }
       if (!state.user) {
         box.append(signInPrompt("Войдите, чтобы править каталог", "Правка каталога доступна администраторам сайта. Войти можно через Google или по e-mail."));
