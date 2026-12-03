@@ -4927,10 +4927,12 @@
         if (!q) return true;
         return norm([titleOf(it), subOf(it), it.id].join(" ")).indexOf(q) >= 0;
       });
-      var wrap = el("section", { class: "adm-card adm-list-card" });
-      wrap.append(el("div", { class: "adm-bar" },
-        el("span", { class: "adm-count", text: q ? "Найдено: " + list.length + " из " + all.length : "Всего: " + all.length }),
-        q ? el("button", { type: "button", class: "linkbtn", text: "Сбросить поиск", onclick: function () { A.q = ""; draw(); } }) : null));
+      var wrap = el("div", { class: "adm-list-wrap" });
+      if (q) {
+        wrap.append(el("div", { class: "adm-bar" },
+          el("span", { class: "adm-count", text: "Найдено: " + list.length + " из " + all.length }),
+          el("button", { type: "button", class: "linkbtn", text: "Сбросить поиск", onclick: function () { A.q = ""; draw(); } })));
+      }
       if (!list.length) {
         wrap.append(el("p", { class: "c-hint", text: q ? "По запросу «" + A.q + "» ничего не найдено. Проверьте раскладку или сбросьте поиск." : "В этом разделе пока пусто." }));
         return wrap;
@@ -5196,13 +5198,23 @@
       search.value = A.q;
       search.addEventListener("input", function () {
         A.q = search.value;
-        var listBox = box.querySelector(".adm-card:not(.adm-queue):not(.adm-sync)");
         if (A.cur) return;   // не перерисовываем форму из-под руки
-        if (listBox) listBox.replaceWith(renderList());
+        var slotEl = document.getElementById("adm-list-slot");
+        if (slotEl) { clear(slotEl); slotEl.append(renderList()); }
       });
       head.append(tabs, search);
       box.append(head);
-      if (A.cur) box.append(renderForm()); else box.append(renderList());
+      if (A.cur) {
+        box.append(renderForm());
+      } else {
+        var tabTitles = { numbers: "Номера", concerts: "Концерты", people: "Люди" };
+        var totalItems = items().length;
+        var listFold = foldSection("list", tabTitles[A.tab] + " каталога", { open: true, count: totalItems });
+        var slotEl = el("div", { class: "adm-list-slot", id: "adm-list-slot" });
+        slotEl.append(renderList());
+        listFold.body.append(slotEl);
+        box.append(listFold.root);
+      }
       box.append(renderOverview(), renderSubs(), renderReports(), renderAvatars(), renderQueue(), renderHistory(), renderSync());
     }
 
